@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARCANA · Espiritualidade, tecnologia e propósito</title>
+<meta name="description" content="ARCANA é uma marca da espiritualidade. Projetos que unem o sagrado, o cuidado e a tecnologia.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B0814;--gold:#D9B45B;--gold2:#F3E3B5;--violet:#6A45E0;--txt:#F4EEE2;--muted:#B3A9C4;--line:#2E2546}
+*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:500;line-height:1.05;font-variant-numeric:lining-nums}
+#ceu{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:.75}
+.veu{position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 0%,transparent 30%,#0B0814cc 85%),linear-gradient(180deg,#0B081400,#0B0814aa)}
+#estrelas{position:fixed;inset:0;z-index:-1;pointer-events:none}
+.cx{max-width:1160px;margin:0 auto;padding:0 24px}
+/* Topo */
+header{position:fixed;top:0;left:0;right:0;z-index:10;transition:background .4s,backdrop-filter .4s}
+header.rolou{background:#0B0814b3;backdrop-filter:blur(10px);border-bottom:1px solid #D9B45B22}
+header .cx{display:flex;justify-content:space-between;align-items:center;height:72px}
+.logo{font-family:'Cormorant Garamond',serif;font-size:26px;letter-spacing:.32em;color:var(--gold2);display:flex;align-items:center;gap:10px}
+.logo svg{width:18px;fill:var(--gold);animation:girar 18s linear infinite}
+nav{display:flex;gap:28px;font-size:14px;color:var(--muted)}nav a:hover{color:var(--gold2)}
+/* Hero */
+.hero{min-height:100vh;display:grid;place-items:center;text-align:center;position:relative;padding:120px 0 80px}
+.mandala{position:absolute;left:50%;top:50%;width:min(780px,120vw);aspect-ratio:1;transform:translate(-50%,-50%);opacity:.35;pointer-events:none}
+.mandala svg{width:100%;height:100%;animation:girar 120s linear infinite}
+.hero small{display:block;color:var(--gold);letter-spacing:.4em;text-transform:uppercase;font-size:12px;margin-bottom:22px}
+.hero h1{font-size:clamp(72px,16vw,210px);letter-spacing:.18em;margin-right:-.18em;color:#E9CC7E;filter:drop-shadow(0 0 40px #D9B45B44)}
+.hero h1 .letra{background:linear-gradient(180deg,#FFF6DD 10%,#D9B45B 55%,#8a6a24);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{max-width:620px;margin:24px auto 36px;color:var(--muted);font-size:clamp(17px,2vw,20px)}
+.letra{display:inline-block;opacity:0;transform:translateY(40px) scale(.9);filter:blur(10px);animation:surgir 1.4s cubic-bezier(.2,.7,.2,1) forwards}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 28px;border-radius:999px;font-weight:700;font-size:15px;transition:transform .25s,box-shadow .25s}
+.btn.ouro{background:linear-gradient(135deg,#F3E3B5,#D9B45B 50%,#A8822E);color:#1A1205;box-shadow:0 10px 40px #D9B45B44}.btn.ouro:hover{transform:translateY(-2px);box-shadow:0 14px 50px #D9B45B77}
+.btn.linha{border:1px solid #D9B45B77;color:var(--gold2)}.btn.linha:hover{background:#D9B45B14}
+.rolar{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);color:var(--muted);font-size:12px;letter-spacing:.3em;text-transform:uppercase}
+.rolar i{display:block;width:1px;height:48px;margin:10px auto 0;background:linear-gradient(var(--gold),transparent);animation:descer 2.2s ease-in-out infinite}
+/* Seções */
+section{padding:130px 0;position:relative}
+.rotulo{color:var(--gold);letter-spacing:.35em;text-transform:uppercase;font-size:12px;display:flex;align-items:center;gap:14px;margin-bottom:22px}.rotulo::before{content:"";width:40px;height:1px;background:var(--gold)}
+h2{font-size:clamp(40px,6vw,76px);margin-bottom:24px}h2 i{color:var(--gold)}
+.manifesto{display:grid;grid-template-columns:1.1fr 1fr;gap:60px;align-items:center}
+.manifesto p{color:var(--muted);font-size:18px;margin-bottom:18px}
+.pilares{display:grid;gap:16px}
+.pilar{padding:24px 26px;border:1px solid #D9B45B33;border-radius:18px;background:linear-gradient(160deg,#ffffff0a,transparent),#0B081499;backdrop-filter:blur(8px)}
+.pilar h3{font-size:28px;color:var(--gold2);margin-bottom:4px}.pilar p{margin:0;font-size:15px}
+/* Projeto 1 */
+.projeto{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;padding:56px;border-radius:28px;border:1px solid #D9B45B44;background:radial-gradient(circle at 85% 15%,#6A45E033,transparent 50%),linear-gradient(160deg,#1d1530cc,#0B0814cc);backdrop-filter:blur(10px);box-shadow:0 40px 120px #0009}
+.selo{display:inline-block;padding:6px 14px;border-radius:999px;border:1px solid #7FD1A866;color:#7FD1A8;font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:16px}
+.projeto p{color:var(--muted)}.lista{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;margin:24px 0 30px;padding:0;list-style:none;font-size:14.5px}
+.lista li::before{content:"✦ ";color:var(--gold)}
+.tela{position:relative;border-radius:18px;overflow:hidden;border:1px solid #D9B45B55;box-shadow:0 30px 80px #000a;transform:perspective(1200px) rotateY(-8deg) rotateX(3deg);transition:transform .8s}
+.tela:hover{transform:perspective(1200px) rotateY(0) rotateX(0)}
+.tela-falsa{aspect-ratio:16/10;background:linear-gradient(160deg,#1d1530,#120d20);padding:22px;display:grid;grid-template-columns:90px 1fr;gap:16px}
+.tela-falsa .m{display:grid;gap:8px;align-content:start}.tela-falsa .m b{height:10px;border-radius:6px;background:#ffffff14}.tela-falsa .m b:first-child{background:var(--violet)}
+.tela-falsa .c{display:grid;gap:12px;align-content:start}.tela-falsa .t{height:26px;width:60%;border-radius:6px;background:linear-gradient(90deg,#F3E3B5,#D9B45B)}
+.tela-falsa .s{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px}.tela-falsa .s b{height:64px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff12}.tela-falsa .s b:first-child{background:linear-gradient(135deg,#8B6CF6,#6A45E0)}
+.tela-falsa .r{height:34px;border-radius:10px;background:#ffffff08;border:1px solid #ffffff0d}
+/* Roadmap */
+.trilha{position:relative;margin-top:60px}
+.trilha::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:1px;background:linear-gradient(transparent,#D9B45B88 8%,#D9B45B88 92%,transparent)}
+.marco{position:relative;width:50%;padding:0 54px 70px}.marco:nth-child(odd){margin-left:0;text-align:right}.marco:nth-child(even){margin-left:50%}
+.marco::after{content:"";position:absolute;top:10px;width:18px;height:18px;border-radius:50%;background:var(--bg);border:2px solid var(--gold);box-shadow:0 0 0 6px #D9B45B1a,0 0 24px #D9B45B88}
+.marco:nth-child(odd)::after{right:-9px}.marco:nth-child(even)::after{left:-9px}
+.marco.feito::after{background:var(--gold)}
+.marco small{color:var(--gold);letter-spacing:.25em;text-transform:uppercase;font-size:11px}
+.marco h3{font-size:34px;margin:6px 0 8px}.marco p{color:var(--muted);font-size:15px}
+.marco.vazio h3{color:#ffffff55}.marco.vazio p{font-style:italic}
+/* Final */
+.final{text-align:center}.final p{color:var(--muted);max-width:560px;margin:0 auto 34px;font-size:18px}
+footer{border-top:1px solid #D9B45B22;padding:34px 0;color:var(--muted);font-size:13px}footer .cx{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+/* Animações ao rolar */
+.rev{opacity:0;transform:translateY(60px);filter:blur(6px);transition:opacity 1.1s cubic-bezier(.2,.7,.2,1),transform 1.1s cubic-bezier(.2,.7,.2,1),filter 1.1s}
+.rev.esq{transform:translateX(-70px)}.rev.dir{transform:translateX(70px)}.rev.zoom{transform:scale(.92)}
+.rev.on{opacity:1;transform:none;filter:none}
+@keyframes girar{to{transform:rotate(360deg)}}
+@keyframes surgir{to{opacity:1;transform:none;filter:none}}
+@keyframes descer{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+@media(max-width:860px){.hero h1{font-size:15vw;letter-spacing:.1em;margin-right:-.1em;white-space:nowrap}nav a:not(.btn){display:none}.manifesto,.projeto{grid-template-columns:1fr}.projeto{padding:28px}.lista{grid-template-columns:1fr}
+  .trilha::before{left:9px}.marco,.marco:nth-child(even),.marco:nth-child(odd){width:100%;margin-left:0;text-align:left;padding:0 0 50px 44px}.marco:nth-child(odd)::after,.marco:nth-child(even)::after{left:0;right:auto}section{padding:90px 0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rev,.letra{opacity:1;transform:none;filter:none}}
+</style></head><body>
+<video id="ceu" muted loop playsinline autoplay poster="ceu.jpg" aria-hidden="true"><source src="ceu.webm" type="video/webm"><source src="ceu.mp4" type="video/mp4"></video>
+<div class="veu"></div><canvas id="estrelas" aria-hidden="true"></canvas>
+
+<header id="topo"><div class="cx"><a class="logo" href="#"><svg viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>ARCANA</a>
+<nav><a href="#essencia">Essência</a><a href="#projetos">Projetos</a><a href="#caminho">Roadmap</a><a class="btn linha" href="index.html#/entrar" style="padding:9px 20px">Entrar</a></nav></div></header>
+
+<section class="hero"><div class="mandala" aria-hidden="true"><svg viewBox="0 0 400 400" fill="none" stroke="#D9B45B" stroke-width=".6">
+<circle cx="200" cy="200" r="190"/><circle cx="200" cy="200" r="150" stroke-dasharray="2 6"/><circle cx="200" cy="200" r="110"/><circle cx="200" cy="200" r="60" stroke-dasharray="1 4"/>
+<g id="raios"></g><path d="M200 10 L364 295 L36 295Z"/><path d="M200 390 L36 105 L364 105Z"/></svg></div>
+<div class="cx"><small class="rev">Uma marca da espiritualidade</small><h1 id="titulo">ARCANA</h1>
+<p class="rev">Onde o sagrado encontra o cuidado e a tecnologia. Criamos caminhos para quem vive e trabalha com a espiritualidade.</p>
+<div class="rev" style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap"><a class="btn ouro" href="#projetos">Conhecer os projetos</a><a class="btn linha" href="#essencia">Nossa essência</a></div></div>
+<div class="rolar">Role<i></i></div></section>
+
+<section id="essencia"><div class="cx manifesto"><div class="rev esq"><div class="rotulo">Essência</div><h2>O mistério merece <i>cuidado</i>.</h2>
+<p>Arcanos são os segredos guardados nas cartas, nos astros e nos caminhos da alma. A ARCANA nasce para honrar esse saber, oferecendo ferramentas bonitas, simples e respeitosas para quem dedica a vida a ele.</p>
+<p>Tarólogas, cartomantes, astrólogos, terapeutas, pais e mães de santo: cada projeto ARCANA é pensado para que o seu dom tenha mais tempo, mais organização e mais alcance.</p></div>
+<div class="pilares"><div class="pilar rev dir"><h3>Sagrado</h3><p>Respeito às tradições e a cada forma de fé.</p></div><div class="pilar rev dir" style="transition-delay:.12s"><h3>Cuidado</h3><p>Privacidade, ética e carinho com quem atende e com quem é atendido.</p></div><div class="pilar rev dir" style="transition-delay:.24s"><h3>Tecnologia</h3><p>Ferramentas modernas que trabalham em silêncio para você brilhar.</p></div></div></div></section>
+
+<section id="projetos"><div class="cx"><div class="rev"><div class="rotulo">Projeto 1</div></div>
+<div class="projeto rev zoom"><div><span class="selo">● Disponível</span><h2 style="font-size:clamp(40px,5vw,64px)">Arcana <i>Agenda</i></h2>
+<p>A secretária de quem trabalha com a espiritualidade. Agenda, clientes, mensagens no WhatsApp, financeiro e ferramentas espirituais em um só lugar, no celular ou no computador.</p>
+<ul class="lista"><li>Agenda sem conflito de horário</li><li>Lembretes no WhatsApp em um clique</li><li>Link para o cliente se agendar</li><li>Financeiro, despesas e relatórios</li><li>Mapa astral e calendário lunar</li><li>Diário de tiragens e ficha espiritual</li><li>Metas com desconto na mensalidade</li><li>Dados protegidos (LGPD)</li></ul>
+<div style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn ouro" href="index.html#/inicio">Conhecer o Arcana Agenda</a><a class="btn linha" href="index.html#/criar">Criar conta</a></div></div>
+<div class="tela" aria-hidden="true"><div class="tela-falsa"><div class="m"><b></b><b></b><b></b><b></b><b></b><b></b></div><div class="c"><div class="t"></div><div class="s"><b></b><b></b><b></b></div><div class="r"></div><div class="r"></div><div class="r"></div></div></div></div></div></div></section>
+
+<section id="caminho"><div class="cx"><div class="rev" style="text-align:center"><div class="rotulo" style="justify-content:center">Roadmap</div><h2>O <i>caminho</i> da ARCANA</h2></div>
+<div class="trilha" id="trilha"></div></div></section>
+
+<section class="final"><div class="cx rev zoom"><h2>Seu dom merece <i>espaço</i>.</h2><p>Comece hoje com o Arcana Agenda e acompanhe os próximos projetos da marca.</p><a class="btn ouro" href="index.html#/inicio">Começar agora</a></div></section>
+<footer><div class="cx"><span>© <span id="ano"></span> ARCANA · Uma marca da espiritualidade</span><span><a href="index.html#/termos">Termos</a> · <a href="index.html#/privacidade">Privacidade</a></span></div></footer>
+
+<script>
+// ROADMAP: edite aqui. estado: "feito", "andamento" ou "futuro". Projetos com nome vazio aparecem como "em breve".
+const ROADMAP = [
+  { quando: 'Projeto 1 · 2026', nome: 'Arcana Agenda', texto: 'Sistema de agenda, clientes e financeiro para profissionais da espiritualidade.', estado: 'feito' },
+  { quando: 'Projeto 2', nome: '', texto: '', estado: 'futuro' },
+  { quando: 'Projeto 3', nome: '', texto: '', estado: 'futuro' },
+  { quando: 'Projeto 4', nome: '', texto: '', estado: 'futuro' },
+];
+document.getElementById('trilha').innerHTML = ROADMAP.map((r) => `<div class="marco rev ${r.estado === 'feito' ? 'feito' : ''} ${r.nome ? '' : 'vazio'}"><small>${r.quando}${r.estado === 'andamento' ? ' · em andamento' : ''}</small><h3>${r.nome || 'Em breve'}</h3><p>${r.texto || 'Um novo projeto ARCANA está sendo preparado.'}</p></div>`).join('');
+document.getElementById('ano').textContent = new Date().getFullYear();
+// Título: letras surgem uma a uma
+const t = document.getElementById('titulo'); t.innerHTML = [...t.textContent].map((l, i) => `<span class="letra" style="animation-delay:${.15 + i * .12}s">${l}</span>`).join('');
+// Raios da mandala
+document.getElementById('raios').innerHTML = Array.from({ length: 24 }, (_, i) => `<line x1="200" y1="10" x2="200" y2="50" transform="rotate(${i * 15} 200 200)"/>`).join('');
+// Aparecer ao rolar
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { threshold: .15 });
+document.querySelectorAll('.rev').forEach((el) => io.observe(el));
+// Topo com vidro depois de rolar + mandala acompanha a rolagem
+const topo = document.getElementById('topo'), mand = document.querySelector('.mandala');
+addEventListener('scroll', () => { const y = scrollY; topo.classList.toggle('rolou', y > 40); mand.style.transform = `translate(-50%,calc(-50% + ${y * .35}px)) scale(${1 + y / 2500})`; mand.style.opacity = Math.max(0, .35 - y / 2400); }, { passive: true });
+// Estrelas cadentes leves por cima do vídeo
+(() => { const cv = document.getElementById('estrelas'), c = cv.getContext('2d'); if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; let W, H, cad = [];
+  const tam = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; }; tam(); addEventListener('resize', tam);
+  (function f() { requestAnimationFrame(f); if (document.hidden) return; c.clearRect(0, 0, W, H); if (Math.random() < .012) cad.push({ x: Math.random() * W, y: Math.random() * H * .5, v: 6 + Math.random() * 6, l: 0 });
+    cad = cad.filter((s) => s.l < 60); for (const s of cad) { s.l++; s.x += s.v; s.y += s.v * .45; const g = c.createLinearGradient(s.x, s.y, s.x - 80, s.y - 36); g.addColorStop(0, `rgba(243,227,181,${1 - s.l / 60})`); g.addColorStop(1, 'transparent'); c.strokeStyle = g; c.lineWidth = 1.4; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - 80, s.y - 36); c.stroke(); } })(); })();
+</script></body></html>
