@@ -1,4 +1,4 @@
-const VERSAO = 13;
+const VERSAO = 14;
 // Planos (valores de teste: mude aqui quando quiser)
 const PLANOS = {
   A: { nome: 'Semente', preco: 29.90, limite: 50, recursos: ['Até 50 contatos', 'Agenda e serviços', 'Mensagens em um clique'], financeiro: false, link: false },
@@ -110,7 +110,7 @@ const telas = {
     ${linha('<strong>Seus dados e chave Pix</strong><span class="d">Nome, telefone e chave Pix que vão nas mensagens</span>', '<a class="mini" href="#/perfil">Editar</a>')}
     ${linha(`<strong>Meu plano</strong><span class="d">${PLANOS[cachePerfil?.plano || 'A'].nome} · ${brl(PLANOS[cachePerfil?.plano || 'A'].preco)}/mês</span>`, '<a class="mini" href="#/plano">Ver planos</a>')}
     ${linha('<strong>Assistente de configuração</strong><span class="d">Responder as perguntas iniciais de novo</span>', '<a class="mini" href="#/assistente">Abrir</a>')}
-    ${linha('<strong>Link de agendamento</strong><span class="d">Desligado</span>', '<span class="breve">Chega na etapa 9</span>')}
+    <div id="cfg-link">${linha('<strong>Link de agendamento</strong><span class="d">Carregando...</span>', '')}</div>
     ${linha('<strong>Exportar meus dados</strong><span class="d">Baixa um arquivo com tudo</span>', '<button class="mini" onclick="exportar()">Exportar</button>')}
     ${linha('<strong>Excluir conta</strong><span class="d">Apaga todos os dados para sempre</span>', '<button class="mini" style="color:#E57373;border-color:#E57373" onclick="excluirConta()">Excluir</button>')}</section>
     <p class="nota"><a class="link" href="#/termos">Termos de Uso</a> · <a class="link" href="#/privacidade">Política de Privacidade</a>${cachePerfil?.admin ? ' · <a class="link" href="#/admin">Administrador</a>' : ''}</p><p class="nota">Arcana Agenda · versão ${VERSAO}</p>`),
@@ -136,7 +136,7 @@ const telas = {
 const cfg = window.ARCANA || {};
 const db = (window.supabase && cfg.SUPABASE_URL && !cfg.SUPABASE_URL.startsWith('COLE'))
   ? supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
-const PUBLICAS = ['entrar', 'criar', 'esqueci', 'novasenha', 'aceite', 'termos', 'privacidade'];
+const PUBLICAS = ['entrar', 'criar', 'esqueci', 'novasenha', 'aceite', 'termos', 'privacidade', 'agendar'];
 const msg = (t) => { const m = document.getElementById('msg'); if (m) m.textContent = t; };
 const dados = (e) => Object.fromEntries(new FormData(e.target));
 const erroPt = (e) => ({ 'Invalid login credentials': 'E-mail ou senha incorretos.', 'User already registered': 'Este e-mail já tem conta.', 'Email not confirmed': 'Confirme seu e-mail pelo link que enviamos.' }[e.message] || e.message);
@@ -540,7 +540,7 @@ async function carregarHoje() {
   const at = hj.data, faltaLemb = at.filter((a) => !a.lembrete_enviado && new Date(a.inicio) > new Date()), faltaTotal = pend.data.reduce((t, a) => t + Number(a.valor || 0), 0);
   const prox = at.find((a) => new Date(a.inicio) > new Date());
   const p = await perfil(); const faltaConfig = p.assistente_ok === false ? `<div class="aviso" style="margin-top:24px">Sua configuração inicial ainda não foi feita. <a class="link" href="#/assistente">Fazer agora</a> (leva uns 3 minutos)</div>` : '';
-  box.innerHTML = faltaConfig + `<div class="stats"><div class="stat dest"><span class="num">${at.length}</span>atendimento${at.length === 1 ? '' : 's'} hoje${prox ? ' · o próximo às ' + horaSP(prox.inicio) : ''}</div>
+  box.innerHTML = faltaConfig + `<div id="pedidos"></div><div class="stats"><div class="stat dest"><span class="num">${at.length}</span>atendimento${at.length === 1 ? '' : 's'} hoje${prox ? ' · o próximo às ' + horaSP(prox.inicio) : ''}</div>
     <div class="stat"><span class="num">${faltaLemb.length}</span>lembrete${faltaLemb.length === 1 ? '' : 's'} para enviar</div><div class="stat"><span class="num">${brl(faltaTotal)}</span>falta receber</div></div>
     <section><h2>Atendimentos <span>${at.length} hoje</span></h2>${at.length ? at.map((a) => `<div class="row"><span class="hora">${horaSP(a.inicio)}</span><div><strong>${esc(a.clientes?.nome)}</strong><span class="d">${esc(a.servicos?.nome || '')} · ${brl(a.valor)}</span></div>
       <span class="st ${a.pago ? 'ok' : 'warn'}">${ic(a.pago ? 'check' : 'clock')}${a.pago ? 'Pago' : 'Falta pagar'}</span>
@@ -548,6 +548,7 @@ async function carregarHoje() {
       : `<div class="vazio">${lua}<p>Nenhum atendimento hoje. Toque em <b>Marcar atendimento</b> para agendar alguém.</p></div>`}</section>
     <div class="duas"><section><h2>Falta pagar <span>${brl(faltaTotal)}</span></h2>${pend.data.length ? pend.data.map((a) => linha(`<strong>${esc(a.clientes?.nome)}</strong><span class="d">${dataBR(diaSP(a.inicio)).slice(0, 5)} · ${esc(a.servicos?.nome || '')} · ${brl(a.valor)}</span>`, `<button class="mini" onclick="pagoHoje('${a.id}')">${ic('check')}Marcar pago</button>`)).join('') : '<p class="nota">Ninguém devendo. Tudo em dia!</p>'}</section>
     <section><h2>Amanhã <span>${nomeDia(am)}</span></h2>${amanha.data.length ? amanha.data.map((a) => linha(`<strong>${horaSP(a.inicio)} · ${esc(a.clientes?.nome)}</strong><span class="d">${esc(a.servicos?.nome || '')}</span>`, `<button class="mini" onclick="enviarMsg('confirmacao','${a.id}')">${ic('send')}Confirmar</button>`)).join('') : `<div class="vazio">${lua}<p>Nenhum atendimento marcado para amanhã.</p></div>`}</section></div>`;
+  carregarPedidos();
 }
 async function pagoHoje(id) { const { error } = await db.from('atendimentos').update({ pago: true }).eq('id', id); if (error) return aviso(error.message); carregarHoje(); }
 
@@ -716,6 +717,79 @@ telas.plano = () => { const atual = cachePerfil?.plano || 'A';
     <ul>${p.recursos.map((r) => `<li>${r}</li>`).join('')}</ul>${k === atual ? '<span class="st ok">' + ic('check') + 'Seu plano atual</span>' : ''}</div>`).join('')}</div>
     <p class="nota">Por enquanto não há cobrança automática. Para mudar de plano, fale com o suporte e a liberação é feita manualmente.</p>`); };
 
+
+// ---------- Etapa 9: LINK DE AGENDAMENTO (opcional) ----------
+const linkAgendar = (slug) => `${urlSite()}#/agendar/${slug}`;
+async function carregarCfgLink() {
+  const box = document.getElementById('cfg-link'); if (!box) return; const p = await perfil();
+  if (!('link_ativo' in p)) return box.innerHTML = linha('<strong>Link de agendamento</strong><span class="d">Falta rodar o arquivo 07-link-agendamento.sql no Supabase.</span>', '');
+  if (!PLANOS[p.plano || 'A'].link) return box.innerHTML = linha(`<strong>Link de agendamento</strong><span class="d">Disponível nos planos ${PLANOS.B.nome} e ${PLANOS.C.nome}.</span>`, '<a class="mini" href="#/plano">Ver planos</a>');
+  box.innerHTML = linha(`<strong>Link de agendamento</strong><span class="d">${p.link_ativo ? 'Ligado. O cliente escolhe serviço e horário livre, e você aprova cada pedido na tela Hoje.' : 'Desligado. Ligue para clientes pedirem horário sozinhos.'}</span>
+    ${p.link_ativo ? `<span class="d" style="word-break:break-all">${esc(linkAgendar(p.link_slug))}</span>` : ''}`,
+    `<div class="tabs">${p.link_ativo ? `<button class="mini" onclick="copiarLink()">Copiar link</button><a class="mini" target="_blank" href="${esc(linkAgendar(p.link_slug))}">Ver página</a>` : ''}<button class="mini" onclick="ligarLink(${!p.link_ativo})">${p.link_ativo ? 'Desligar' : 'Ligar'}</button></div>`);
+}
+async function ligarLink(v) { const p = await perfil(); const { error } = await db.from('perfis').update({ link_ativo: v }).eq('id', p.id); if (error) return aviso(error.message);
+  cachePerfil = null; aviso(v ? 'Link ligado ✓' : 'Link desligado'); carregarCfgLink(); }
+async function copiarLink() { const p = await perfil(); try { await navigator.clipboard.writeText(linkAgendar(p.link_slug)); aviso('Link copiado ✓ Cole no WhatsApp ou no Instagram.'); } catch { aviso('Não consegui copiar. Selecione o link e copie com Ctrl + C.'); } }
+
+// --- Página pública ---
+let pub = null;
+telas.agendar = () => `<div class="cx" style="max-width:640px"><div class="logo" style="padding:0 0 24px">Arcana <i>Agenda</i></div><div id="pub"><p class="nota">Carregando...</p></div></div>`;
+async function carregarAgendar(slug) {
+  const box = document.getElementById('pub');
+  const { data, error } = slug ? await db.rpc('link_info', { p_slug: slug }) : { data: null };
+  if (error || !data) return box.innerHTML = '<h2>Agendamento indisponível</h2><p class="nota">Este link não está ativo. Fale direto com quem te atende.</p>';
+  pub = { slug, ...data, serv: null, dia: null, hora: null }; desenharPub();
+}
+function slotsPub(d) {
+  const s = pub.serv, res = [], oc = pub.ocupado.map((o) => [new Date(o.inicio), new Date(o.fim)]), lim = Date.now() + 3600e3;
+  for (const h of pub.horarios.filter((x) => x.dia_semana === dow(d)))
+    for (let m = minutos(h.inicio); m + s.duracao_min <= minutos(h.fim); m += 30) {
+      const a = new Date(ts(d, deMin(m))), b = new Date(a.getTime() + s.duracao_min * 60000);
+      if (a.getTime() >= lim && !oc.some(([x, y]) => a < y && b > x)) res.push(deMin(m)); }
+  return res;
+}
+function desenharPub() {
+  const box = document.getElementById('pub'); const passo = !pub.serv ? 1 : !pub.dia ? 2 : !pub.hora ? 3 : 4;
+  let c = `<p class="nota">${esc(pub.nome || 'Agendamento')} · passo ${passo} de 4</p>`;
+  if (passo === 1) c += `<h2 style="font-size:36px">Qual <i>atendimento</i> você quer?</h2>${pub.servicos.length ? pub.servicos.map((s) => linha(`<strong>${esc(s.nome)}</strong><span class="d">${s.duracao_min} min · ${brl(s.valor)}</span>`, `<button class="mini" onclick="pub.serv=pub.servicos.find(x=>x.id==='${s.id}');desenharPub()">Escolher</button>`)).join('') : '<p class="nota">Nenhum serviço disponível no momento.</p>'}`;
+  if (passo === 2) { const dias = [...Array(30)].map((_, i) => addDias(hojeSP(), i)).filter((d) => slotsPub(d).length);
+    c += `<h2 style="font-size:36px">Escolha o <i>dia</i></h2><p class="nota">${esc(pub.serv.nome)} · ${pub.serv.duracao_min} min</p>${dias.length ? `<div class="chips">${dias.map((d) => `<button class="chip" onclick="pub.dia='${d}';desenharPub()">${DIAS[dow(d)].slice(0, 3)} ${dataBR(d).slice(0, 5)}</button>`).join('')}</div>` : '<p>Sem horários livres nos próximos 30 dias.</p>'}`; }
+  if (passo === 3) c += `<h2 style="font-size:36px">Escolha o <i>horário</i></h2><p class="nota">${esc(pub.serv.nome)} · ${nomeDia(pub.dia)}</p><div class="chips">${slotsPub(pub.dia).map((h) => `<button class="chip" onclick="pub.hora='${h}';desenharPub()">${h}</button>`).join('')}</div>`;
+  if (passo === 4) c += `<h2 style="font-size:36px">Seus <i>dados</i></h2><p class="nota">${esc(pub.serv.nome)} · ${nomeDia(pub.dia)} às ${pub.hora} · ${brl(pub.serv.valor)}</p>
+    ${pub.serv.regras ? `<div class="aviso">Regras: ${esc(pub.serv.regras)}</div>` : ''}
+    <form class="painel" onsubmit="return enviarPedido(event)"><label>Seu nome</label><input name="nome" required minlength="2" maxlength="80"><label>Seu WhatsApp com DDD</label><input name="whatsapp" required inputmode="tel" placeholder="(11) 90000-0000">
+    <button class="btn gold w100">Pedir este horário</button><p id="msg" class="nota" role="alert"></p></form>`;
+  if (passo > 1) c += `<p style="margin-top:16px"><button class="link" onclick="${passo === 4 ? 'pub.hora=null' : passo === 3 ? 'pub.dia=null' : 'pub.serv=null'};desenharPub()">Voltar</button></p>`;
+  box.innerHTML = c;
+}
+async function enviarPedido(e) { e.preventDefault(); const d = dados(e); msg('Enviando...');
+  const { error } = await db.rpc('link_pedir', { p_slug: pub.slug, p_servico: pub.serv.id, p_inicio: new Date(ts(pub.dia, pub.hora)).toISOString(), p_nome: d.nome, p_whatsapp: d.whatsapp });
+  if (error) { msg(error.message); if (error.message.includes('ocupado')) { const r = await db.rpc('link_info', { p_slug: pub.slug }); if (r.data) pub.ocupado = r.data.ocupado; } return false; }
+  document.getElementById('pub').innerHTML = `<div class="vazio">${lua}<div><h2 style="font-size:32px">Pedido <i>enviado</i></h2><p>${esc(pub.serv.nome)} · ${nomeDia(pub.dia)} às ${pub.hora}. Você vai receber a confirmação pelo WhatsApp.</p></div></div>`; return false; }
+
+// --- Pedidos no painel Hoje ---
+async function carregarPedidos() {
+  const box = document.getElementById('pedidos'); if (!box) return;
+  const { data, error } = await db.from('pedidos_agendamento').select('*, servicos(nome,valor)').eq('status', 'pendente').order('inicio');
+  if (error || !data.length) return box.innerHTML = '';
+  box.innerHTML = `<section style="margin-top:32px"><h2>Pedidos pelo link <span>${data.length} aguardando</span></h2>${data.map((p) => `<div class="row" style="grid-template-columns:1fr auto"><div><strong>${esc(p.nome)}</strong><span class="d">${esc(p.servicos?.nome || '')} · ${nomeDia(diaSP(p.inicio))} às ${horaSP(p.inicio)} · ${esc(p.whatsapp)}</span></div>
+    <div class="tabs"><button class="mini" onclick="aprovarPedido('${p.id}')">${ic('check')}Aprovar</button><button class="mini" style="color:var(--muted);border-color:var(--line)" onclick="recusarPedido('${p.id}')">Recusar</button></div></div>`).join('')}</section>`;
+}
+async function aprovarPedido(id) {
+  const { data: p } = await db.from('pedidos_agendamento').select('*, servicos(nome,valor)').eq('id', id).single();
+  let { data: cli } = await db.from('clientes').select('id,whatsapp');
+  let c = cli?.find((x) => soDigitos(x.whatsapp).endsWith(p.whatsapp.slice(-9)));
+  if (!c) { const r = await db.from('clientes').insert({ nome: p.nome, whatsapp: p.whatsapp }).select().single(); if (r.error) return aviso(erroAmigavel(r.error)); c = r.data; }
+  const prf = await perfil();
+  const r = await db.from('atendimentos').insert({ cliente: c.id, servico: p.servico, inicio: p.inicio, fim: p.fim, valor: p.servicos?.valor, forma_pagamento: (prf.formas_pagamento || 'Pix').split(', ')[0] }).select('id').single();
+  if (r.error) return aviso(erroAgenda(r.error));
+  await db.from('pedidos_agendamento').update({ status: 'aprovado' }).eq('id', id);
+  aviso('Aprovado ✓ Agora envie a confirmação pelo WhatsApp.'); await carregarHoje(); enviarMsg('confirmacao', r.data.id);
+}
+async function recusarPedido(id) { if (!(await confirmar('Recusar este pedido? O horário fica livre de novo.'))) return;
+  await db.from('pedidos_agendamento').update({ status: 'recusado' }).eq('id', id); carregarPedidos(); }
+
 // Admin real
 telas.admin = () => casca('config', topo('Somente o dono do sistema', 'Administrador') + `<div id="admin-res" class="stats"></div><section id="admin"><p class="nota">Carregando...</p></section><p class="nota">Este painel mostra só e-mail, data, plano e quantidade de contatos. Nunca mostra clientes nem anotações.</p>`);
 async function carregarAdmin() {
@@ -759,6 +833,8 @@ async function abrir() {
   if (rota === 'horarios') carregarHorarios();
   if (rota === 'admin') carregarAdmin();
   if (rota === 'financeiro') carregarFinanceiro();
+  if (rota === 'config') carregarCfgLink();
+  if (rota === 'agendar') carregarAgendar(extra);
   if (rota === 'aceite') carregarAceite(extra);
 }
 if (db) db.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') location.hash = '#/novasenha'; });
