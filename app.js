@@ -100,7 +100,7 @@ const telas = {
 
   config: () => casca('config', topo('Sua conta', 'Configurações') + `<section style="margin-top:32px">
     ${linha('<strong>Horários de atendimento</strong><span class="d">Os dias e horas em que você atende, toda semana</span>', '<a class="mini" href="#/horarios">Editar</a>')}
-    ${linha('<strong>Formas de pagamento e chave Pix</strong><span class="d">Pix, dinheiro</span>', '<button class="mini">Editar</button>')}
+    ${linha('<strong>Seus dados e chave Pix</strong><span class="d">Nome, telefone e chave Pix que vão nas mensagens</span>', '<a class="mini" href="#/perfil">Editar</a>')}
     ${linha('<strong>Assistente de configuração</strong><span class="d">Refazer as perguntas iniciais</span>', '<a class="mini" href="#/assistente">Abrir</a>')}
     ${linha('<strong>Link de agendamento</strong><span class="d">Desligado</span>', '<button class="mini">Ligar</button>')}
     ${linha('<strong>Exportar meus dados</strong><span class="d">Baixa um arquivo com tudo</span>', '<button class="mini" onclick="exportar()">Exportar</button>')}
@@ -389,6 +389,7 @@ async function detalheAtend(id) { const a = ag.atend.find((x) => x.id === id); c
   document.getElementById('form-at').innerHTML = `<div class="painel" style="margin-top:24px"><h2 style="font-size:28px">${esc(a.clientes?.nome)}</h2>
     <p class="nota" style="margin:4px 0 16px">${nomeDia(diaSP(a.inicio))} · ${horaSP(a.inicio)} às ${horaSP(a.fim)} · ${esc(a.servicos?.nome || '')} · ${brl(a.valor)} · ${esc(a.forma_pagamento || '')}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mini" onclick="marcarPago('${id}',${!a.pago})">${ic('check')}${a.pago ? 'Marcar como pendente' : 'Marcar como pago'}</button>
+    ${a.clientes?.whatsapp ? `<button class="mini" onclick="enviarMsg('confirmacao','${id}')">${ic('send')}Enviar confirmação</button>` : ''}
     ${a.clientes?.whatsapp ? `<a class="mini" target="_blank" rel="noopener" href="${waLink(a.clientes.whatsapp, txt)}">${ic('send')}Pedir remarcação</a>` : ''}
     <button class="mini" style="color:#E57373;border-color:#E57373" onclick="cancelarAtend('${id}')">Cancelar atendimento</button>
     <button class="mini" style="color:var(--muted);border-color:var(--line)" onclick="document.getElementById('form-at').innerHTML=''">Fechar</button></div></div>`;
@@ -451,6 +452,96 @@ function normHora(d, k) { const m = String(d[k]).trim().replace(/h$/i, ':00').ma
   if (!m || +m[1] > 23 || +(m[2] || 0) > 59) { msg('Hora inválida. Use, por exemplo, 14:00.'); return false; }
   d[k] = `${m[1].padStart(2, '0')}:${m[2] || '00'}`; return true; }
 
+
+// ---------- Etapa 6: MENSAGENS, ACEITE E PAINEL HOJE ----------
+const MODELOS = {
+  confirmacao: { nome: 'Confirmação', padrao: 'Olá, {nome}! Seu atendimento de {serviço} está confirmado para {data} às {hora}. Valor: {valor}. Pagamento: {pagamento}. Chave Pix: {pix}\nAntes do atendimento, leia e aceite as regras: {link_regras}' },
+  lembrete: { nome: 'Lembrete do dia', padrao: 'Olá, {nome}! Passando para lembrar do seu atendimento de {serviço} hoje às {hora}. Valor: {valor} ({pagamento}). Chave Pix: {pix}. Até logo!' },
+  remarcacao: { nome: 'Remarcação', padrao: 'Olá, {nome}! Tive um imprevisto e não poderei atender no dia {data} às {hora} ({serviço}). Podemos remarcar? Me diga o melhor dia para você.' },
+};
+const VARS = ['nome', 'serviço', 'data', 'hora', 'valor', 'pagamento', 'pix', 'link_regras'];
+let cacheModelos = null, cachePerfil = null;
+async function perfil() { if (!cachePerfil) cachePerfil = (await db.from('perfis').select('*').single()).data || {}; return cachePerfil; }
+async function modelos() { if (!cacheModelos) { const { data } = await db.from('modelos_mensagem').select('tipo,texto'); cacheModelos = {};
+  for (const t in MODELOS) cacheModelos[t] = data?.find((x) => x.tipo === t)?.texto || MODELOS[t].padrao; } return cacheModelos; }
+const urlSite = () => location.href.split('#')[0];
+async function linkRegras(a) {
+  const { data: s } = a.servico ? await db.from('servicos').select('regras').eq('id', a.servico).single() : { data: null };
+  const regras = (s?.regras || '').trim(); if (!regras) return '(sem regras cadastradas)';
+  const { data: ex } = await db.from('aceites').select('token').eq('cliente', a.cliente).eq('texto_regras', regras).limit(1);
+  let token = ex?.[0]?.token;
+  if (!token) { const { data, error } = await db.from('aceites').insert({ cliente: a.cliente, texto_regras: regras }).select('token').single(); if (error) throw error; token = data.token; }
+  return `${urlSite()}#/aceite/${token}`;
+}
+async function montarMsg(tipo, a, texto) {
+  const t = texto ?? (await modelos())[tipo]; const p = await perfil();
+  const val = { nome: (a.clientes?.nome || '').split(' ')[0], 'serviço': a.servicos?.nome || 'atendimento', data: dataBR(diaSP(a.inicio)), hora: horaSP(a.inicio),
+    valor: brl(a.valor), pagamento: a.forma_pagamento || 'Pix', pix: p.chave_pix || '(cadastre sua chave Pix em Configurações)' };
+  if (t.includes('{link_regras}')) val.link_regras = a.id === 'exemplo' ? urlSite() + '#/aceite/exemplo' : await linkRegras(a);
+  return t.replace(/\{([^}]+)\}/g, (m, k) => val[k] ?? m);
+}
+msgRemarcacao = (a) => montarMsg('remarcacao', a);
+const SEL_AT = '*, clientes(nome,whatsapp), servicos(nome)';
+async function enviarMsg(tipo, id) {
+  const { data: a, error } = await db.from('atendimentos').select(SEL_AT).eq('id', id).single(); if (error) return aviso(error.message);
+  if (!a.clientes?.whatsapp) return aviso('Este cliente não tem WhatsApp cadastrado.');
+  const janela = window.open('about:blank', '_blank'); // abre já, para o navegador não bloquear
+  const txt = await montarMsg(tipo, a);
+  if (janela) janela.location = waLink(a.clientes.whatsapp, txt); else location.href = waLink(a.clientes.whatsapp, txt);
+  if (tipo === 'lembrete') { await db.from('atendimentos').update({ lembrete_enviado: true }).eq('id', id); if (location.hash.startsWith('#/hoje')) carregarHoje(); }
+}
+
+// --- Tela Mensagens ---
+let tipoMsg = 'confirmacao';
+telas.mensagens = () => casca('mensagens', topo('Textos prontos para o WhatsApp', 'Mensagens') + `
+  <div class="tabs" style="margin:32px 0 16px">${Object.entries(MODELOS).map(([k, v]) => `<button class="chip ${k === tipoMsg ? 'on' : ''}" onclick="tipoMsg='${k}';abrir()">${v.nome}</button>`).join('')}</div>
+  <div class="painel"><label>Texto da mensagem</label><textarea id="modelo" rows="6" oninput="previa()"></textarea>
+  <p class="nota" style="margin:0 0 8px">Toque para inserir no texto:</p><div class="chips">${VARS.map((v) => `<button class="chip mini-chip" onclick="inserirVar('{${v}}')">{${v}}</button>`).join('')}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn gold" onclick="salvarModelo()">Salvar modelo</button><button class="btn ghost" onclick="document.getElementById('modelo').value=MODELOS[tipoMsg].padrao;previa()">Voltar ao texto padrão</button></div></div>
+  <section style="margin-top:32px"><h2>Como fica <span>exemplo</span></h2><div class="painel" id="previa" style="white-space:pre-line"></div></section>`);
+async function carregarMensagens() { document.getElementById('modelo').value = (await modelos())[tipoMsg]; previa(); }
+async function previa() { const ex = { id: 'exemplo', inicio: new Date(ts(addDias(hojeSP(), 1), '15:00')).toISOString(), valor: 120, forma_pagamento: 'Pix', clientes: { nome: 'Maria Silva' }, servicos: { nome: 'Leitura de tarô' } };
+  document.getElementById('previa').textContent = await montarMsg(tipoMsg, ex, document.getElementById('modelo').value); }
+function inserirVar(v) { const t = document.getElementById('modelo'); const i = t.selectionStart ?? t.value.length;
+  t.value = t.value.slice(0, i) + v + t.value.slice(t.selectionEnd ?? i); t.focus(); t.selectionStart = t.selectionEnd = i + v.length; previa(); }
+async function salvarModelo() { const texto = document.getElementById('modelo').value.trim(); if (!texto) return aviso('O texto não pode ficar vazio.');
+  const { error } = await db.from('modelos_mensagem').upsert({ tipo: tipoMsg, texto }, { onConflict: 'dono,tipo' }); if (error) return aviso(error.message);
+  cacheModelos = null; aviso('Modelo salvo ✓'); }
+
+// --- Perfil (chave Pix) ---
+telas.perfil = () => casca('config', topo('Aparecem nas mensagens', 'Seus <i>dados</i>') + `<form class="painel" style="margin-top:32px" onsubmit="return salvarPerfil(event)"><div id="perfil-campos"><p class="nota">Carregando...</p></div></form>`);
+async function carregarPerfil() { cachePerfil = null; const p = await perfil();
+  document.getElementById('perfil-campos').innerHTML = `<label>Seu nome profissional</label><input name="nome" value="${esc(p.nome)}"><label>Seu telefone</label><input name="telefone" inputmode="tel" value="${esc(p.telefone)}">
+    <label>Chave Pix (CPF, e-mail, telefone ou chave aleatória)</label><input name="chave_pix" value="${esc(p.chave_pix)}">
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold">Salvar</button><a class="btn ghost" href="#/config">Voltar</a></div><p id="msg" class="nota" role="alert"></p>`; }
+async function salvarPerfil(e) { e.preventDefault(); const d = dados(e);
+  const { error } = await db.from('perfis').update({ nome: d.nome.trim() || null, telefone: d.telefone.trim() || null, chave_pix: d.chave_pix.trim() || null }).eq('id', (await perfil()).id);
+  if (error) return msg(error.message), false; cachePerfil = null; msg('Salvo ✓'); return false; }
+
+// --- Painel Hoje ---
+telas.hoje = () => casca('hoje', `<div class="topo"><div><small>${new Date().toLocaleDateString('pt-BR', { timeZone: TZ, day: 'numeric', month: 'long', year: 'numeric' })}</small><h1>Hoje, <i>${DIAS[dow(hojeSP())].toLowerCase()}${dow(hojeSP()) % 6 ? '-feira' : ''}</i></h1></div>
+  <button class="btn gold" onclick="ag.data=hojeSP();ag.vista='dia';location.hash='#/agenda';setTimeout(()=>formAtend(),900)">${ic('plus')}Marcar atendimento</button></div><div id="hoje-corpo"><p class="nota" style="margin-top:32px">Carregando...</p></div>`);
+async function carregarHoje() {
+  const h = hojeSP(), am = addDias(h, 1);
+  const [hj, pend, amanha] = await Promise.all([
+    db.from('atendimentos').select(SEL_AT).gte('inicio', ts(h, '00:00')).lt('inicio', ts(am, '00:00')).neq('status', 'cancelado').order('inicio'),
+    db.from('atendimentos').select(SEL_AT).eq('pago', false).neq('status', 'cancelado').lt('inicio', ts(am, '00:00')).order('inicio'),
+    db.from('atendimentos').select(SEL_AT).gte('inicio', ts(am, '00:00')).lt('inicio', ts(addDias(am, 1), '00:00')).neq('status', 'cancelado').order('inicio')]);
+  const erro = [hj, pend, amanha].find((r) => r.error); const box = document.getElementById('hoje-corpo'); if (!box) return;
+  if (erro) return box.innerHTML = `<p class="nota">${esc(erro.error.message)}</p>`;
+  const at = hj.data, faltaLemb = at.filter((a) => !a.lembrete_enviado && new Date(a.inicio) > new Date()), faltaTotal = pend.data.reduce((t, a) => t + Number(a.valor || 0), 0);
+  const prox = at.find((a) => new Date(a.inicio) > new Date());
+  box.innerHTML = `<div class="stats"><div class="stat dest"><span class="num">${at.length}</span>atendimento${at.length === 1 ? '' : 's'} hoje${prox ? ' · o próximo às ' + horaSP(prox.inicio) : ''}</div>
+    <div class="stat"><span class="num">${faltaLemb.length}</span>lembrete${faltaLemb.length === 1 ? '' : 's'} para enviar</div><div class="stat"><span class="num">${brl(faltaTotal)}</span>falta receber</div></div>
+    <section><h2>Atendimentos <span>${at.length} hoje</span></h2>${at.length ? at.map((a) => `<div class="row"><span class="hora">${horaSP(a.inicio)}</span><div><strong>${esc(a.clientes?.nome)}</strong><span class="d">${esc(a.servicos?.nome || '')} · ${brl(a.valor)}</span></div>
+      <span class="st ${a.pago ? 'ok' : 'warn'}">${ic(a.pago ? 'check' : 'clock')}${a.pago ? 'Pago' : 'Falta pagar'}</span>
+      ${a.lembrete_enviado ? `<button class="mini" disabled>${ic('check')}Lembrete enviado</button>` : `<button class="mini" onclick="enviarMsg('lembrete','${a.id}')">${ic('send')}Enviar lembrete</button>`}</div>`).join('')
+      : `<div class="vazio">${lua}<p>Nenhum atendimento hoje. Toque em <b>Marcar atendimento</b> para agendar alguém.</p></div>`}</section>
+    <div class="duas"><section><h2>Falta pagar <span>${brl(faltaTotal)}</span></h2>${pend.data.length ? pend.data.map((a) => linha(`<strong>${esc(a.clientes?.nome)}</strong><span class="d">${dataBR(diaSP(a.inicio)).slice(0, 5)} · ${esc(a.servicos?.nome || '')} · ${brl(a.valor)}</span>`, `<button class="mini" onclick="pagoHoje('${a.id}')">${ic('check')}Marcar pago</button>`)).join('') : '<p class="nota">Ninguém devendo. Tudo em dia!</p>'}</section>
+    <section><h2>Amanhã <span>${nomeDia(am)}</span></h2>${amanha.data.length ? amanha.data.map((a) => linha(`<strong>${horaSP(a.inicio)} · ${esc(a.clientes?.nome)}</strong><span class="d">${esc(a.servicos?.nome || '')}</span>`, `<button class="mini" onclick="enviarMsg('confirmacao','${a.id}')">${ic('send')}Confirmar</button>`)).join('') : `<div class="vazio">${lua}<p>Nenhum atendimento marcado para amanhã.</p></div>`}</section></div>`;
+}
+async function pagoHoje(id) { const { error } = await db.from('atendimentos').update({ pago: true }).eq('id', id); if (error) return aviso(error.message); carregarHoje(); }
+
 // Admin real
 telas.admin = () => `<div class="cx" style="max-width:760px">${topo('Somente o dono do sistema', 'Administrador')}<section id="admin" style="margin-top:32px"><p class="nota">Carregando...</p></section><p class="nota">Este painel não mostra clientes nem anotações de ninguém.</p></div>`;
 async function carregarAdmin() {
@@ -463,12 +554,13 @@ async function mudarPlano(id, p) { const { error } = await db.rpc('admin_mudar_p
 
 // Aceite público real: #/aceite/TOKEN
 async function carregarAceite(token) {
-  const box = document.getElementById('regras'); if (!box || !db || !token) return;
+  const box = document.getElementById('regras'); if (!box) return; if (!db || !token) return box.innerHTML = '<p>Link inválido. Peça um novo link para quem te atende.</p>';
   const { data } = await db.rpc('ver_regras', { p_token: token });
   box.innerHTML = data ? `<p style="white-space:pre-line">${esc(data)}</p><p style="margin-top:20px"><button class="btn gold w100" onclick="aceitar('${esc(token)}')">Li e aceito</button></p>` : '<p>Link inválido.</p>'; }
-async function aceitar(token) { await db.rpc('aceitar_regras', { p_token: token }); document.getElementById('regras').innerHTML = '<p>Obrigado! Seu aceite foi registrado.</p>'; }
+async function aceitar(token) { const { data, error } = await db.rpc('aceitar_regras', { p_token: token });
+  document.getElementById('regras').innerHTML = error ? `<p>Não foi possível registrar: ${esc(error.message)}</p>` : data ? '<p>Obrigado! Seu aceite foi registrado.</p>' : '<p>Estas regras já tinham sido aceitas. Obrigado!</p>'; }
 const aceiteExemplo = telas.aceite;
-telas.aceite = () => aceiteExemplo().replace('<div class="painel">', '<div class="painel" id="regras">');
+telas.aceite = () => aceiteExemplo().replace(/<div class="painel">[\s\S]*?<\/div><p class="nota">/, '<div class="painel" id="regras"><p class="nota">Carregando...</p></div><p class="nota">');
 
 async function abrir() {
   const [r, extra] = (location.hash.replace('#/', '') || 'entrar').split('/');
@@ -482,6 +574,9 @@ async function abrir() {
   if (rota === 'clientes') carregarClientes();
   if (rota === 'servicos') carregarServicos();
   if (rota === 'agenda') carregarAgenda();
+  if (rota === 'hoje') carregarHoje();
+  if (rota === 'mensagens') carregarMensagens();
+  if (rota === 'perfil') carregarPerfil();
   if (rota === 'horarios') carregarHorarios();
   if (rota === 'admin') carregarAdmin();
   if (rota === 'aceite') carregarAceite(extra);
