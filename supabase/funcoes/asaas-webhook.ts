@@ -3,7 +3,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 // Preços e regras de desconto (iguais ao app.js). Mude nos dois lugares.
-const PRECOS: Record<string, number> = { A: 5, /* TESTE: voltar para 29.9 */  B: 59.9, C: 119.9 };
+const PRECOS: Record<string, number> = { A: 10, /* TESTE: voltar para 29.9 */  B: 59.9, C: 119.9 };
 const METAS = { atendimentos: 20, descontoMeta: 10, descontoMetaIndicado: 15, mesesFidelidade: 6, descontoFidelidade: 5, maxFidelidade: 15, teto: 25 };
 const URL_ASAAS = Deno.env.get('ASAAS_URL') ?? 'https://api-sandbox.asaas.com/v3';
 
