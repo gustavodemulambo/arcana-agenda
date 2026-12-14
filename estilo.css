@@ -70,3 +70,4 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);border-c
 .doc{max-width:720px;margin:48px auto;padding:0 16px}.doc h1{font-size:48px;margin-bottom:8px}.doc h2{font-size:28px;margin:28px 0 8px}.doc p{color:var(--muted)}
 .aviso{border-left:3px solid var(--warn);padding:10px 14px;background:var(--surface);color:var(--muted);margin:16px 0}
 @media(max-width:860px){.pub{grid-template-columns:1fr}.pub .arte{display:none}.duas.lista{grid-template-columns:1fr}.grade{font-size:12px}.grade>div{padding:4px}}
+.cliente{text-align:left;gap:12px}.cliente:hover{background:color-mix(in srgb,var(--line) 50%,transparent)}textarea{resize:vertical}

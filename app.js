@@ -160,21 +160,103 @@ async function excluirConta() {
 
 telas.novasenha = () => publica(`<h2>Nova senha</h2><form onsubmit="return novaSenha(event)"><label>Nova senha (mínimo 8)</label><input name="senha" type="password" minlength="8" required><button class="btn gold w100">Salvar</button><p id="msg" class="nota" role="alert"></p></form>`);
 
-// Clientes reais (usado no teste com duas contas)
+// Utilidades
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-async function carregarClientes() {
-  const box = document.getElementById('lista-real'); if (!box || !db) return;
-  const { data, error } = await db.from('clientes').select('id,nome,whatsapp').order('nome');
-  box.innerHTML = error ? `<p class="nota">${esc(error.message)}</p>` : data.length
-    ? data.map((c) => linha(`<strong>${esc(c.nome)}</strong><span class="d">${esc(c.whatsapp)}</span>`, '')).join('')
-    : `<div class="vazio">${lua}<p>Nenhum cliente ainda. Cadastre o primeiro acima.</p></div>`; }
-async function novoCliente(e) { e.preventDefault(); const d = dados(e);
-  const { error } = await db.from('clientes').insert({ nome: d.nome, whatsapp: d.whatsapp });
-  if (error) return alert(error.message), false; e.target.reset(); carregarClientes(); return false; }
+const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const soDigitos = (t) => String(t || '').replace(/\D/g, '');
+const waLink = (fone, texto = '') => { let n = soDigitos(fone); if (n && !n.startsWith('55')) n = '55' + n; return `https://wa.me/${n}${texto ? '?text=' + encodeURIComponent(texto) : ''}`; };
+const fmtData = (d) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const erroAmigavel = (e) => e.message.includes('Limite') ? e.message + ' Fale com o suporte para mudar de plano.' : e.message;
+
+// ---------- Etapa 4: SERVIÇOS ----------
+let servicos = [], editServ = null;
+const servicosExemplo = telas.servicos;
+telas.servicos = () => !db ? servicosExemplo() : casca('servicos', topo('O que você oferece', 'Serviços', `<button class="btn gold" onclick="formServico()">${ic('plus')}Novo serviço</button>`) +
+  `<div id="form-serv"></div><section id="lista-serv" style="margin-top:32px"><p class="nota">Carregando...</p></section>`);
+async function carregarServicos() {
+  const { data, error } = await db.from('servicos').select('*').order('ativo', { ascending: false }).order('nome');
+  const box = document.getElementById('lista-serv'); if (!box) return;
+  if (error) return box.innerHTML = `<p class="nota">${esc(error.message)}</p>`;
+  servicos = data;
+  box.innerHTML = data.length ? data.map((s) => linha(`<strong>${esc(s.nome)}</strong><span class="d">${s.duracao_min} min · ${brl(s.valor)}${s.regras ? ' · ' + esc(s.regras.slice(0, 60)) : ''}</span>`,
+    `<button class="st ${s.ativo ? 'ok' : ''}" style="${s.ativo ? '' : 'color:var(--muted)'}" onclick="alternarServico('${s.id}',${!s.ativo})" title="Clique para ${s.ativo ? 'desativar' : 'ativar'}">${s.ativo ? 'Ativo' : 'Inativo'}</button>`,
+    `<button class="mini" onclick="formServico('${s.id}')">Editar</button>`)).join('')
+    : `<div class="vazio">${lua}<p>Você ainda não tem serviços. Clique em <b>Novo serviço</b> e cadastre o primeiro, por exemplo "Leitura de tarô".</p></div>`;
+}
+function formServico(id) {
+  const s = servicos.find((x) => x.id === id) || { nome: '', valor: '', duracao_min: 60, regras: '', ativo: true }; editServ = id || null;
+  document.getElementById('form-serv').innerHTML = `<form class="painel" style="margin-top:32px" onsubmit="return salvarServico(event)">
+    <h2 style="font-size:28px;margin-bottom:16px">${id ? 'Editar serviço' : 'Novo serviço'}</h2>
+    <label>Nome</label><input name="nome" required value="${esc(s.nome)}" placeholder="Ex.: Leitura de tarô">
+    <div class="duas" style="gap:16px"><div><label>Valor (R$)</label><input name="valor" required inputmode="decimal" value="${s.valor === '' ? '' : String(s.valor).replace('.', ',')}" placeholder="120,00"></div>
+    <div><label>Duração (minutos)</label><input name="duracao" type="number" min="5" step="5" required value="${s.duracao_min}"></div></div>
+    <label>Regras (aparecem para o cliente aceitar)</label><textarea name="regras" rows="3" placeholder="Ex.: pagamento antecipado; remarcação com 24h">${esc(s.regras)}</textarea>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="ativo" ${s.ativo ? 'checked' : ''} style="width:auto;margin:0">Serviço ativo</label><br>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold">Salvar</button><button type="button" class="btn ghost" onclick="document.getElementById('form-serv').innerHTML=''">Cancelar</button>
+    ${id ? `<button type="button" class="btn ghost" style="color:#E57373" onclick="apagarServico('${id}')">Apagar</button>` : ''}</div></form>`;
+  document.querySelector('#form-serv input').focus();
+}
+async function salvarServico(e) { e.preventDefault(); const d = dados(e);
+  const valor = Number(String(d.valor).replace(/\./g, '').replace(',', '.'));
+  if (isNaN(valor) || valor < 0) return alert('Valor inválido. Use, por exemplo, 120,00'), false;
+  const reg = { nome: d.nome.trim(), valor, duracao_min: Number(d.duracao), regras: d.regras.trim() || null, ativo: !!d.ativo };
+  const { error } = editServ ? await db.from('servicos').update(reg).eq('id', editServ) : await db.from('servicos').insert(reg);
+  if (error) return alert(error.message), false;
+  document.getElementById('form-serv').innerHTML = ''; carregarServicos(); return false; }
+async function alternarServico(id, ativo) { await db.from('servicos').update({ ativo }).eq('id', id); carregarServicos(); }
+async function apagarServico(id) { if (!confirm('Apagar este serviço? Os atendimentos antigos continuam guardados.')) return;
+  const { error } = await db.from('servicos').delete().eq('id', id); if (error) return alert(error.message);
+  document.getElementById('form-serv').innerHTML = ''; carregarServicos(); }
+
+// ---------- Etapa 4: CLIENTES ----------
+let clientes = [], clienteAberto = null;
 const clientesExemplo = telas.clientes;
-telas.clientes = () => db ? casca('clientes', topo('Seus clientes', 'Clientes') + `
-  <form class="painel" style="margin:32px 0" onsubmit="return novoCliente(event)"><div class="duas" style="gap:16px"><div><label>Nome</label><input name="nome" required></div><div><label>WhatsApp</label><input name="whatsapp" placeholder="(11) 90000-0000"></div></div><button class="btn gold">${ic('plus')}Cadastrar cliente</button></form>
-  <section id="lista-real"><p class="nota">Carregando...</p></section>`) : clientesExemplo();
+telas.clientes = () => !db ? clientesExemplo() : casca('clientes', `<div id="topo-cli">${topo('Carregando...', 'Clientes', `<button class="btn gold" onclick="formCliente()">${ic('plus')}Novo cliente</button>`)}</div>
+  <div class="duas lista" style="margin-top:32px"><div><input id="busca" placeholder="Buscar por nome ou WhatsApp" oninput="listarClientes()"><div id="lista-cli"></div></div><div id="ficha"></div></div>`);
+async function carregarClientes(abrirId) {
+  const [{ data, error }, { data: perfil }] = await Promise.all([db.from('clientes').select('*').order('nome'), db.from('perfis').select('plano').single()]);
+  if (error) return document.getElementById('lista-cli').innerHTML = `<p class="nota">${esc(error.message)}</p>`;
+  clientes = data; const lim = { A: 50, B: 300 }[perfil?.plano]; const nomes = { A: 'Semente', B: 'Caminho', C: 'Reino' };
+  document.querySelector('#topo-cli small').textContent = `${data.length}${lim ? ' de ' + lim : ''} contatos · Plano ${nomes[perfil?.plano] || ''}`;
+  listarClientes(); if (abrirId || clienteAberto) abrirCliente(abrirId || clienteAberto); else if (!data.length) formCliente();
+}
+function listarClientes() {
+  const q = (document.getElementById('busca')?.value || '').toLowerCase(); const qd = soDigitos(q);
+  const lista = clientes.filter((c) => c.nome.toLowerCase().includes(q) || (qd && soDigitos(c.whatsapp).includes(qd)));
+  document.getElementById('lista-cli').innerHTML = lista.length ? lista.map((c) => `<button class="cliente w100 ${c.id === clienteAberto ? 'on' : ''}" onclick="abrirCliente('${c.id}')"><span>${esc(c.nome)}</span><span class="nota" style="margin:0">${esc(c.whatsapp || '')}</span></button>`).join('')
+    : `<p class="nota">${clientes.length ? 'Ninguém encontrado com essa busca.' : 'Nenhum cliente ainda.'}</p>`;
+}
+async function abrirCliente(id) {
+  clienteAberto = id; listarClientes(); const c = clientes.find((x) => x.id === id); if (!c) return;
+  const { data: hist } = await db.from('atendimentos').select('inicio,valor,pago,status,servicos(nome)').eq('cliente', id).order('inicio', { ascending: false });
+  const { data: ac } = await db.from('aceites').select('aceito_em').eq('cliente', id).not('aceito_em', 'is', null).order('aceito_em', { ascending: false }).limit(1);
+  document.getElementById('ficha').innerHTML = `<h2 style="font-size:36px">${esc(c.nome)}</h2>
+    <p class="nota" style="margin-top:4px">${c.whatsapp ? 'WhatsApp ' + esc(c.whatsapp) : 'Sem WhatsApp'}${ac?.length ? ' · Regras aceitas em ' + fmtData(ac[0].aceito_em) : ' · Regras ainda não aceitas'}</p>
+    <p style="margin:16px 0;display:flex;gap:8px;flex-wrap:wrap">${c.whatsapp ? `<a class="mini" target="_blank" rel="noopener" href="${waLink(c.whatsapp)}">${ic('send')}Abrir WhatsApp</a>` : ''}<button class="mini" onclick="formCliente('${c.id}')">Editar</button></p>
+    <section><h2>Histórico <span>${hist?.length || 0} atendimentos</span></h2>${hist?.length ? hist.map((h) => linha(`${fmtData(h.inicio)} · ${esc(h.servicos?.nome || 'Serviço')}<span class="d">${brl(h.valor)}${h.status === 'cancelado' ? ' · cancelado' : ''}</span>`, `<span class="st ${h.pago ? 'ok' : 'warn'}">${h.pago ? 'Pago' : 'Pendente'}</span>`)).join('') : '<p class="nota">Nenhum atendimento ainda. Eles aparecem aqui quando você marcar na Agenda.</p>'}</section>
+    <section><h2>Anotações privadas <span>${ic('shield', 'style="width:14px;height:14px"')} só você vê</span></h2><textarea id="notas" rows="5" placeholder="Escreva aqui o que quiser lembrar sobre esta pessoa.">${esc(c.anotacoes)}</textarea>
+    <button class="btn ghost" onclick="salvarNotas('${c.id}')">Salvar anotações</button> <span id="notas-ok" class="nota"></span></section>`;
+}
+async function salvarNotas(id) { const t = document.getElementById('notas').value;
+  const { error } = await db.from('clientes').update({ anotacoes: t }).eq('id', id); if (error) return alert(error.message);
+  clientes.find((x) => x.id === id).anotacoes = t; document.getElementById('notas-ok').textContent = 'Salvo ✓'; }
+function formCliente(id) {
+  const c = clientes.find((x) => x.id === id) || { nome: '', whatsapp: '' };
+  document.getElementById('ficha').innerHTML = `<form class="painel" onsubmit="return salvarCliente(event,'${id || ''}')"><h2 style="font-size:28px;margin-bottom:16px">${id ? 'Editar cliente' : 'Novo cliente'}</h2>
+    <label>Nome</label><input name="nome" required value="${esc(c.nome)}"><label>WhatsApp com DDD</label><input name="whatsapp" inputmode="tel" value="${esc(c.whatsapp)}" placeholder="(11) 90000-0000">
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold">Salvar</button>${id ? `<button type="button" class="btn ghost" onclick="abrirCliente('${id}')">Cancelar</button><button type="button" class="btn ghost" style="color:#E57373" onclick="apagarCliente('${id}')">Apagar cliente</button>` : ''}</div><p id="msg" class="nota" role="alert"></p></form>`;
+  document.querySelector('#ficha input').focus();
+}
+async function salvarCliente(e, id) { e.preventDefault(); const d = dados(e);
+  const fone = soDigitos(d.whatsapp); if (fone && (fone.length < 10 || fone.length > 13)) return msg('WhatsApp inválido. Coloque o DDD, por exemplo (11) 98765-4321.'), false;
+  const reg = { nome: d.nome.trim(), whatsapp: d.whatsapp.trim() || null };
+  const r = id ? await db.from('clientes').update(reg).eq('id', id).select().single() : await db.from('clientes').insert(reg).select().single();
+  if (r.error) return msg(erroAmigavel(r.error)), false;
+  carregarClientes(r.data.id); return false; }
+async function apagarCliente(id) { if (!confirm('Apagar este cliente e todo o histórico dele? Não dá para desfazer.')) return;
+  const { error } = await db.from('clientes').delete().eq('id', id); if (error) return alert(error.message);
+  clienteAberto = null; document.getElementById('ficha').innerHTML = ''; carregarClientes(); }
+
 
 // Admin real
 telas.admin = () => `<div class="cx" style="max-width:760px">${topo('Somente o dono do sistema', 'Administrador')}<section id="admin" style="margin-top:32px"><p class="nota">Carregando...</p></section><p class="nota">Este painel não mostra clientes nem anotações de ninguém.</p></div>`;
@@ -205,6 +287,7 @@ async function abrir() {
   document.getElementById('app').innerHTML = telas[rota]();
   window.scrollTo(0, 0);
   if (rota === 'clientes') carregarClientes();
+  if (rota === 'servicos') carregarServicos();
   if (rota === 'admin') carregarAdmin();
   if (rota === 'aceite') carregarAceite(extra);
 }
