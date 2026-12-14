@@ -306,3 +306,23 @@ body.claro .st.warn{background:#F0B26733}body.claro .st.ok{background:#7FD1A833}
 body.claro .main::before,body.claro main::before{background:radial-gradient(closest-side,#C49A3E22,transparent)}
 @media (prefers-reduced-motion:reduce){.cometa,.aurora{display:none}}
 .desp-form{display:grid;grid-template-columns:2fr 1.3fr 1fr 1fr auto;gap:12px;align-items:end;margin-bottom:12px}.desp-form input,.desp-form select{margin:0}@media(max-width:860px){.desp-form{grid-template-columns:1fr 1fr}.desp-form>div:first-child{grid-column:1/-1}}
+/* Mapa astral */
+.mapa-campos{display:grid;grid-template-columns:2fr 1fr 1fr 1.6fr;gap:12px;align-items:end}.mapa-campos input,.mapa-campos select{margin:0}
+#mapa-outra{margin-top:12px;grid-template-columns:1fr 1fr 1fr}
+.mapa-verao{display:flex;gap:8px;align-items:center;margin-top:16px;text-transform:none;letter-spacing:0}.mapa-verao input{width:auto;margin:0}
+.mapa-grade{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}
+.mapa-grade h3{margin:0 0 8px;font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--gold)}
+.mapa-linha{grid-template-columns:36px 1fr !important;padding:8px 0}
+.mapa-sim{font-size:20px;color:var(--gold);text-align:center;font-variant-numeric:lining-nums}
+.mapa-barra{display:grid;grid-template-columns:60px 1fr 24px;gap:10px;align-items:center;margin:6px 0}.mapa-barra i{display:block;height:8px;border-radius:9px;background:linear-gradient(90deg,#8a6a24,#e9cc7e)}
+.roda{width:100%;max-width:460px;display:block;margin:auto;font-family:'Segoe UI Symbol','Noto Sans Symbols 2','DejaVu Sans',sans-serif}
+.roda .r-fora{fill:rgba(217,180,91,.06);stroke:#D9B45B;stroke-width:1.5}.roda .r-meio{fill:rgba(10,8,30,.35);stroke:#D9B45B;stroke-width:1}.roda .r-dentro{fill:none;stroke:rgba(217,180,91,.5)}
+.roda .r-linha{stroke:rgba(217,180,91,.6)}.roda .r-casa{stroke:rgba(217,180,91,.3)}.roda .r-eixo{stroke:#D9B45B;stroke-width:1.6}
+.roda text{text-anchor:middle;dominant-baseline:central}.roda .r-signo{font-size:17px}.r-Fogo{fill:#ef8a5d}.r-Terra{fill:#9ccf7a}.r-Ar{fill:#e9d48a}.r-Água{fill:#7fb6ec}
+.roda .r-num{font-size:10px;fill:rgba(240,230,210,.55);font-family:Manrope,sans-serif}.roda .r-astro{font-size:17px;fill:#f4e7c3}.roda .r-marca{stroke:#f4e7c3}
+.roda .r-ac{font-size:11px;fill:#D9B45B;font-weight:700;font-family:Manrope,sans-serif}
+.roda .r-asp{stroke-width:1;opacity:.7}.roda .tenso{stroke:#e0695a}.roda .suave{stroke:#6fa8dc}
+body.claro .roda .r-meio{fill:rgba(255,250,235,.6)}body.claro .roda .r-astro{fill:#3b2a10}body.claro .roda .r-marca{stroke:#3b2a10}body.claro .roda .r-num{fill:rgba(60,40,10,.6)}
+@media(max-width:860px){.mapa-campos{grid-template-columns:1fr 1fr}.mapa-campos>div:first-child{grid-column:1/-1}.mapa-grade{grid-template-columns:1fr}}
+@media print{.side,.barra,.ceu,.mapa-form,.tabs{display:none!important}body{background:#fff}}
+#mapa-outra[hidden]{display:none}

@@ -1,4 +1,4 @@
-const VERSAO = 20;
+const VERSAO = 21;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -10,15 +10,15 @@ function luaHoje() {
 }
 // Planos (valores de teste: mude aqui quando quiser)
 const PLANOS = {
-  A: { nome: 'Semente', preco: 29.90, limite: 50, recursos: ['Até 50 contatos', 'Agenda e serviços', 'Mensagens em um clique'], financeiro: false, link: false },
-  B: { nome: 'Caminho', preco: 59.90, limite: 300, recursos: ['Até 300 contatos', 'Tudo do Semente', 'Financeiro com despesas e lucro', 'Link de agendamento'], financeiro: true, link: true },
-  C: { nome: 'Reino', preco: 119.90, limite: null, recursos: ['Contatos ilimitados', 'Todos os recursos'], financeiro: true, link: true },
+  A: { nome: 'Semente', preco: 29.90, limite: 50, recursos: ['Até 50 contatos', 'Agenda e serviços', 'Mensagens em um clique'], financeiro: false, link: false, mapa: false },
+  B: { nome: 'Caminho', preco: 59.90, limite: 300, recursos: ['Até 300 contatos', 'Tudo do Semente', 'Financeiro com despesas e lucro', 'Link de agendamento', 'Calculadora de mapa astral'], financeiro: true, link: true, mapa: true },
+  C: { nome: 'Reino', preco: 119.90, limite: null, recursos: ['Contatos ilimitados', 'Todos os recursos'], financeiro: true, link: true, mapa: true },
 };
 // Arcana Agenda - etapa 2: visual e navegação (dados de exemplo, sem banco ainda)
 const ic = (n, s = '') => `<svg class="ic" ${s}><use href="#${n}"/></svg>`;
 const menu = [
   ['hoje', 'sun', 'Hoje'], ['agenda', 'cal', 'Agenda'], ['clientes', 'users', 'Clientes'],
-  ['servicos', 'spark', 'Serviços'], ['mensagens', 'msg', 'Mensagens'], ['financeiro', 'wallet', 'Financeiro'],
+  ['servicos', 'spark', 'Serviços'], ['mensagens', 'msg', 'Mensagens'], ['financeiro', 'wallet', 'Financeiro'], ['mapa', 'astro', 'Mapa astral'],
 ];
 const tema = () => { document.body.classList.toggle('claro'); localStorage.tema = document.body.classList.contains('claro') ? 'claro' : 'escuro'; };
 if (localStorage.tema === 'claro') document.body.classList.add('claro');
@@ -125,7 +125,7 @@ const telas = {
     ${linha('<strong>Excluir conta</strong><span class="d">Apaga todos os dados para sempre</span>', '<button class="mini" style="color:#E57373;border-color:#E57373" onclick="excluirConta()">Excluir</button>')}</section>
     <p class="nota"><a class="link" href="#/termos">Termos de Uso</a> · <a class="link" href="#/privacidade">Política de Privacidade</a>${cachePerfil?.admin ? ' · <a class="link" href="#/admin">Administrador</a>' : ''}</p><p class="nota">Arcana Agenda · versão ${VERSAO}</p>`),
 
-  mais: () => casca('mais', topo('', 'Mais') + `<section style="margin-top:24px">${[['servicos', 'Serviços'], ['mensagens', 'Mensagens'], ['financeiro', 'Financeiro'], ['config', 'Configurações']].map(([r, t]) => linha(`<a href="#/${r}"><strong>${t}</strong></a>`, '')).join('')}
+  mais: () => casca('mais', topo('', 'Mais') + `<section style="margin-top:24px">${[['servicos', 'Serviços'], ['mensagens', 'Mensagens'], ['financeiro', 'Financeiro'], ['mapa', 'Mapa astral'], ['config', 'Configurações']].map(([r, t]) => linha(`<a href="#/${r}"><strong>${t}</strong></a>`, '')).join('')}
     ${linha('<strong>Tema claro / escuro</strong>', '<button class="mini" onclick="tema()">Trocar</button>')}</section>`),
 
   admin: () => `<div class="cx" style="max-width:760px">${topo('Somente o dono do sistema', 'Administrador')}
@@ -885,12 +885,13 @@ async function abrir() {
   if (rota === 'horarios') carregarHorarios();
   if (rota === 'admin') carregarAdmin();
   if (rota === 'financeiro') carregarFinanceiro();
+  if (rota === 'mapa') carregarMapa();
   if (rota === 'config') carregarCfgLink();
   if (rota === 'agendar') carregarAgendar(extra);
   if (rota === 'aceite') carregarAceite(extra);
 }
 if (db) db.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') location.hash = '#/novasenha'; });
-addEventListener('hashchange', abrir); abrir();
+addEventListener('hashchange', abrir); addEventListener('DOMContentLoaded', abrir);
 // Mostra qualquer erro inesperado na tela, para facilitar o suporte
 addEventListener('error', (e) => aviso('Erro: ' + e.message));
 addEventListener('unhandledrejection', (e) => aviso('Erro: ' + (e.reason?.message || e.reason)));
