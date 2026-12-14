@@ -60,7 +60,7 @@ h2{font-size:clamp(40px,6vw,76px);margin-bottom:24px}h2 i{color:var(--gold)}
 .marco{position:relative;width:50%;padding:0 54px 70px}.marco:nth-child(odd){margin-left:0;text-align:right}.marco:nth-child(even){margin-left:50%}
 .marco::after{content:"";position:absolute;top:10px;width:18px;height:18px;border-radius:50%;background:var(--bg);border:2px solid var(--gold);box-shadow:0 0 0 6px #D9B45B1a,0 0 24px #D9B45B88}
 .marco:nth-child(odd)::after{right:-9px}.marco:nth-child(even)::after{left:-9px}
-.marco.feito::after{background:var(--gold)}
+.marco.feito::after{background:var(--gold)}.marco.andamento::after{background:radial-gradient(circle,var(--gold) 35%,var(--bg) 40%)}
 .marco small{color:var(--gold);letter-spacing:.25em;text-transform:uppercase;font-size:11px}
 .marco h3{font-size:34px;margin:6px 0 8px}.marco p{color:var(--muted);font-size:15px}
 .marco.vazio h3{color:#ffffff55}.marco.vazio p{font-style:italic}
@@ -87,7 +87,7 @@ footer{border-top:1px solid #D9B45B22;padding:34px 0;color:var(--muted);font-siz
 <section class="hero"><div class="mandala" aria-hidden="true"><svg viewBox="0 0 400 400" fill="none" stroke="#D9B45B" stroke-width=".6">
 <circle cx="200" cy="200" r="190"/><circle cx="200" cy="200" r="150" stroke-dasharray="2 6"/><circle cx="200" cy="200" r="110"/><circle cx="200" cy="200" r="60" stroke-dasharray="1 4"/>
 <g id="raios"></g><path d="M200 10 L364 295 L36 295Z"/><path d="M200 390 L36 105 L364 105Z"/></svg></div>
-<div class="cx"><small class="rev">Uma marca da espiritualidade</small><h1 id="titulo">ARCANA</h1>
+<div class="cx"><small class="rev">Tecnologia · arte · cultura · espiritualidade</small><h1 id="titulo">ARCANA</h1>
 <p class="rev">Onde o sagrado encontra o cuidado e a tecnologia. Criamos caminhos para quem vive e trabalha com a espiritualidade.</p>
 <div class="rev" style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap"><a class="btn ouro" href="#projetos">Conhecer os projetos</a><a class="btn linha" href="#essencia">Nossa essência</a></div></div>
 <div class="rolar">Role<i></i></div></section>
@@ -107,18 +107,22 @@ footer{border-top:1px solid #D9B45B22;padding:34px 0;color:var(--muted);font-siz
 <section id="caminho"><div class="cx"><div class="rev" style="text-align:center"><div class="rotulo" style="justify-content:center">Roadmap</div><h2>O <i>caminho</i> da ARCANA</h2></div>
 <div class="trilha" id="trilha"></div></div></section>
 
-<section class="final"><div class="cx rev zoom"><h2>Seu dom merece <i>espaço</i>.</h2><p>Comece hoje com o Arcana Agenda e acompanhe os próximos projetos da marca.</p><a class="btn ouro" href="index.html#/inicio">Começar agora</a></div></section>
+<section class="final"><div class="cx rev zoom"><h2>Seu dom merece <i>espaço</i>.</h2><p>Comece hoje com o ARCANA Agenda e acompanhe os próximos projetos do ecossistema.</p><a class="btn ouro" href="index.html#/inicio">Começar agora</a></div></section>
 <footer><div class="cx"><span>© <span id="ano"></span> ARCANA · Uma marca da espiritualidade</span><span><a href="index.html#/termos">Termos</a> · <a href="index.html#/privacidade">Privacidade</a></span></div></footer>
 
 <script>
 // ROADMAP: edite aqui. estado: "feito", "andamento" ou "futuro". Projetos com nome vazio aparecem como "em breve".
 const ROADMAP = [
-  { quando: 'Projeto 1 · 2026', nome: 'Arcana Agenda', texto: 'Sistema de agenda, clientes e financeiro para profissionais da espiritualidade.', estado: 'feito' },
-  { quando: 'Projeto 2', nome: '', texto: '', estado: 'futuro' },
-  { quando: 'Projeto 3', nome: '', texto: '', estado: 'futuro' },
-  { quando: 'Projeto 4', nome: '', texto: '', estado: 'futuro' },
+  { quando: 'Disponível', nome: 'ARCANA Agenda', texto: 'A secretária de quem trabalha com a espiritualidade: agenda, clientes, mensagens, financeiro e ferramentas espirituais.', estado: 'feito' },
+  { quando: 'Em desenvolvimento', nome: 'ARCANA Collectibles', texto: 'Cartas colecionáveis digitais com artes originais inspiradas em mitologias, entidades e tradições culturais.', estado: 'andamento' },
+  { quando: 'Planejado', nome: 'ARCANA Library', texto: 'Biblioteca e enciclopédia de mitologias, tradições espirituais, simbolismo e história.', estado: 'futuro' },
+  { quando: 'Planejado', nome: 'ARCANA Tarot', texto: 'Um tarot autoral de 78 cartas, com artes exclusivas, em versão digital e física.', estado: 'futuro' },
+  { quando: 'Planejado', nome: 'ARCANA Oracles', texto: 'Oráculos autorais e experiências simbólicas, digitais e físicas.', estado: 'futuro' },
+  { quando: 'Planejado', nome: 'ARCANA Physical', texto: 'Baralhos, cartas, livros, impressões artísticas e edições especiais.', estado: 'futuro' },
+  { quando: 'Planejado', nome: 'ARCANA Games', texto: 'Jogos inspirados em mitologias, espiritualidade e universos autorais.', estado: 'futuro' },
+  { quando: 'Planejado', nome: 'ARCANA Studio', texto: 'Produção criativa: ilustração, direção de arte, animação e experiências interativas.', estado: 'futuro' },
 ];
-document.getElementById('trilha').innerHTML = ROADMAP.map((r) => `<div class="marco rev ${r.estado === 'feito' ? 'feito' : ''} ${r.nome ? '' : 'vazio'}"><small>${r.quando}${r.estado === 'andamento' ? ' · em andamento' : ''}</small><h3>${r.nome || 'Em breve'}</h3><p>${r.texto || 'Um novo projeto ARCANA está sendo preparado.'}</p></div>`).join('');
+document.getElementById('trilha').innerHTML = ROADMAP.map((r) => `<div class="marco rev ${r.estado} ${r.nome ? '' : 'vazio'}"><small>${r.quando}</small><h3>${r.nome || 'Em breve'}</h3><p>${r.texto || 'Um novo projeto ARCANA está sendo preparado.'}</p></div>`).join('');
 document.getElementById('ano').textContent = new Date().getFullYear();
 // Título: letras surgem uma a uma
 const t = document.getElementById('titulo'); t.innerHTML = [...t.textContent].map((l, i) => `<span class="letra" style="animation-delay:${.15 + i * .12}s">${l}</span>`).join('');
