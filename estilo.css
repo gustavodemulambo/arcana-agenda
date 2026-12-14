@@ -418,3 +418,13 @@ body.claro .desc-topo strong{background:linear-gradient(180deg,#A8822E,#6b4f12);
 @media(max-width:760px){.desc-grade{grid-template-columns:1fr}.descontos{padding:20px}}
 @media(prefers-reduced-motion:reduce){.descontos::before,.descontos::after{animation:none}}
 .plano-lista{align-content:start}.desc-num,.desc-topo strong{font-variant-numeric:lining-nums}
+/* v44 · aviso para instalar como aplicativo */
+#instalar{position:fixed;right:24px;bottom:24px;z-index:60;width:min(380px,calc(100vw - 32px));padding:22px;border-radius:20px;background:radial-gradient(circle at 10% 0%,#D9B45B26,transparent 60%),var(--surface);border:1px solid var(--gold);box-shadow:0 30px 80px #000a;opacity:0;transform:translateY(30px);transition:opacity .4s,transform .4s}
+#instalar.on{opacity:1;transform:none}
+.inst-topo{display:flex;gap:14px;align-items:center;margin-bottom:10px}.inst-topo img{border-radius:14px}
+.inst-topo small{display:block;color:var(--gold);font-size:12px;letter-spacing:.15em;text-transform:uppercase}.inst-topo strong{font-family:'Cormorant Garamond',serif;font-size:26px;line-height:1.1}
+#instalar p{color:var(--muted);font-size:15px;margin:0 0 14px}
+.inst-passos{margin:0 0 14px;padding-left:20px;display:grid;gap:8px;font-size:15px}.inst-ic{width:18px;height:18px;vertical-align:-3px;color:#3B82F6}
+.inst-acoes{display:flex;gap:10px;flex-wrap:wrap}.inst-acoes .btn{flex:1}
+.inst-x{position:absolute;top:10px;right:12px;background:none;border:0;color:var(--muted);font-size:24px;cursor:pointer;line-height:1;padding:6px}
+@media(max-width:600px){#instalar{left:16px;right:16px;bottom:16px;width:auto}}

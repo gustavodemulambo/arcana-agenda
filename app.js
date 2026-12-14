@@ -1,4 +1,4 @@
-const VERSAO = 43;
+const VERSAO = 44;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -118,7 +118,7 @@ const telas = {
     ${linha('<strong>João P.</strong><span class="d">14/12 · Jogo de búzios · R$ 150</span>', '<span class="st warn">Pendente</span>', `<button class="mini">${ic('check')}Marcar pago</button>`)}
     ${linha('<strong>Marina S.</strong><span class="d">14/12 · Leitura de tarô · R$ 120</span>', '<span class="st ok">Pago</span>', '')}</section>`),
 
-  config: () => casca('config', topo('Sua conta', 'Configurações') + `<section style="margin-top:32px">
+  config: () => casca('config', topo('Sua conta', 'Configurações') + `<section style="margin-top:32px">${estaInstalado() ? '' : `<div class="painel" style="margin-bottom:24px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Arcana na tela inicial</b><p class="nota" style="margin:4px 0 0">Abra a Arcana com um toque, como um aplicativo, no celular ou no computador.</p></div><button class="btn gold" onclick="mostrarInstalar(true)">${ic('plus')}Instalar o Arcana</button></div>`}
     ${linha('<strong>Horários de atendimento</strong><span class="d">Os dias e horas em que você atende, toda semana</span>', '<a class="mini" href="#/horarios">Editar</a>')}
     ${linha('<strong>Seus dados e chave Pix</strong><span class="d">Nome, telefone e chave Pix que vão nas mensagens</span>', '<a class="mini" href="#/perfil">Editar</a>')}
     ${linha(`<strong>Meu plano</strong><span class="d">${PLANOS[cachePerfil?.plano || 'A'].nome} · ${brl(PLANOS[cachePerfil?.plano || 'A'].preco)}/mês</span>`, '<a class="mini" href="#/plano">Ver planos</a>')}
@@ -1045,6 +1045,30 @@ async function abrir() {
 }
 if (db) db.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') location.hash = '#/novasenha'; });
 addEventListener('hashchange', abrir); addEventListener('DOMContentLoaded', abrir);
+// ---------- Instalar como aplicativo (PWA) ----------
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+let pedidoInstalar = null;
+const estaInstalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const ehIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); pedidoInstalar = e; setTimeout(mostrarInstalar, 1500); });
+addEventListener('appinstalled', () => { document.getElementById('instalar')?.remove(); localStorage.instalado = '1'; });
+addEventListener('hashchange', () => setTimeout(mostrarInstalar, 1500)); addEventListener('DOMContentLoaded', () => setTimeout(mostrarInstalar, 4000));
+// Aviso discreto depois do login. "Agora não" esconde por 14 dias. forcar = botão das Configurações.
+function mostrarInstalar(forcar) {
+  if (estaInstalado() || document.getElementById('instalar') || !document.querySelector('.shell')) return;
+  if (!forcar && (localStorage.instalado || Number(localStorage.instalarDepois || 0) > Date.now())) return;
+  const ios = ehIphone();
+  let corpo;
+  if (pedidoInstalar) corpo = `<p>Abra a Arcana com um toque, direto da tela inicial ou da área de trabalho, sem procurar o site.</p><div class="inst-acoes"><button class="btn gold" onclick="instalarAgora()">${ic('plus')}Instalar agora</button><button class="btn ghost" onclick="fecharInstalar()">Agora não</button></div>`;
+  else if (ios) corpo = `<p>Coloque a Arcana na tela inicial do seu iPhone em 3 toques:</p><ol class="inst-passos"><li>Toque no botão <b>Compartilhar</b> <svg viewBox="0 0 24 24" class="inst-ic"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> na barra do Safari</li><li>Desça e toque em <b>Adicionar à Tela de Início</b></li><li>Toque em <b>Adicionar</b>, no canto de cima</li></ol><div class="inst-acoes"><button class="btn ghost" onclick="fecharInstalar()">Entendi</button></div>`;
+  else if (forcar) corpo = `<p>No Chrome ou no Edge do computador, clique no ícone de <b>instalar</b> na barra de endereço (um monitor com uma seta) ou no menu <b>⋮</b> e escolha <b>Instalar Arcana Agenda</b>. No celular Android, toque no menu <b>⋮</b> e em <b>Adicionar à tela inicial</b>.</p><div class="inst-acoes"><button class="btn ghost" onclick="fecharInstalar()">Entendi</button></div>`;
+  else return;
+  const d = document.createElement('div'); d.id = 'instalar'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Instalar o Arcana');
+  d.innerHTML = `<button class="inst-x" onclick="fecharInstalar()" aria-label="Fechar">×</button><div class="inst-topo"><img src="icone-192.png" alt="" width="52" height="52"><div><small>Acesso rápido</small><strong>Instale o Arcana</strong></div></div>${corpo}`;
+  document.body.append(d); requestAnimationFrame(() => d.classList.add('on'));
+}
+async function instalarAgora() { if (!pedidoInstalar) return; pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice.catch(() => ({})); pedidoInstalar = null; if (r.outcome === 'accepted') localStorage.instalado = '1'; else localStorage.instalarDepois = Date.now() + 14 * 864e5; document.getElementById('instalar')?.remove(); }
+function fecharInstalar() { localStorage.instalarDepois = Date.now() + 14 * 864e5; const d = document.getElementById('instalar'); if (d) { d.classList.remove('on'); setTimeout(() => d.remove(), 400); } }
 // Mostra qualquer erro inesperado na tela, para facilitar o suporte
 addEventListener('error', (e) => aviso('Erro: ' + e.message));
 addEventListener('unhandledrejection', (e) => aviso('Erro: ' + (e.reason?.message || e.reason)));
