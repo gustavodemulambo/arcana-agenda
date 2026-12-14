@@ -1,4 +1,4 @@
-const VERSAO = 29;
+const VERSAO = 30;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -10,9 +10,9 @@ function luaHoje() {
 }
 // Planos (valores de teste: mude aqui quando quiser)
 const PLANOS = {
-  A: { nome: 'Semente', preco: 29.90, limite: 50, recursos: ['Até 50 contatos', 'Agenda e serviços', 'Mensagens em um clique'], financeiro: false, link: false, mapa: false, diario: false, calendario: false, relatorios: false },
-  B: { nome: 'Caminho', preco: 59.90, limite: 300, recursos: ['Até 300 contatos', 'Tudo do Semente', 'Financeiro com despesas e lucro', 'Link de agendamento', 'Calculadora de mapa astral', 'Diário de tiragens', 'Calendário lunar e astrológico', 'Relatórios'], financeiro: true, link: true, mapa: true, diario: true, calendario: true, relatorios: true },
-  C: { nome: 'Reino', preco: 119.90, limite: null, recursos: ['Contatos ilimitados', 'Todos os recursos'], financeiro: true, link: true, mapa: true, diario: true, calendario: true, relatorios: true },
+  A: { nome: 'Semente', preco: 29.90, limite: 50, recursos: ['Até 50 contatos', 'Agenda e serviços', 'Mensagens em um clique'], financeiro: false, link: false, mapa: false, diario: false, calendario: false, relatorios: false, ficha: false },
+  B: { nome: 'Caminho', preco: 59.90, limite: 300, recursos: ['Até 300 contatos', 'Tudo do Semente', 'Financeiro com despesas e lucro', 'Link de agendamento', 'Calculadora de mapa astral', 'Diário de tiragens', 'Calendário lunar e astrológico', 'Relatórios', 'Ficha espiritual do cliente'], financeiro: true, link: true, mapa: true, diario: true, calendario: true, relatorios: true, ficha: true },
+  C: { nome: 'Reino', preco: 119.90, limite: null, recursos: ['Contatos ilimitados', 'Todos os recursos'], financeiro: true, link: true, mapa: true, diario: true, calendario: true, relatorios: true, ficha: true },
 };
 // Arcana Agenda - etapa 2: visual e navegação (dados de exemplo, sem banco ainda)
 const ic = (n, s = '') => `<svg class="ic" ${s}><use href="#${n}"/></svg>`;
@@ -275,7 +275,7 @@ async function abrirCliente(id) {
     <section><h2>Histórico <span>${hist?.length || 0} atendimentos</span></h2>${hist?.length ? hist.map((h) => linha(`${fmtData(h.inicio)} · ${esc(h.servicos?.nome || 'Serviço')}<span class="d">${brl(h.valor)}${h.status === 'cancelado' ? ' · cancelado' : ''}</span>`, `<span class="st ${h.pago ? 'ok' : 'warn'}">${h.pago ? 'Pago' : 'Pendente'}</span>`)).join('') : '<p class="nota">Nenhum atendimento ainda. Eles aparecem aqui quando você marcar na Agenda.</p>'}</section>
     <section><h2>Anotações privadas <span>${ic('shield', 'style="width:14px;height:14px"')} só você vê</span></h2><textarea id="notas" rows="5" placeholder="Escreva aqui o que quiser lembrar sobre esta pessoa.">${esc(c.anotacoes)}</textarea>
     <button class="btn ghost" onclick="salvarNotas('${c.id}')">Salvar anotações</button> <span id="notas-ok" class="nota"></span></section>`;
-  const tir = await tiragensDoCliente(id); if (clienteAberto === id) document.getElementById('ficha')?.insertAdjacentHTML('beforeend', tir);
+  const [fe, tir] = await Promise.all([fichaEspiritual(c), tiragensDoCliente(id)]); if (clienteAberto === id) document.getElementById('ficha')?.insertAdjacentHTML('beforeend', fe + tir);
 }
 async function salvarNotas(id) { const t = document.getElementById('notas').value;
   const { error } = await db.from('clientes').update({ anotacoes: t }).eq('id', id); if (error) return aviso(error.message);
