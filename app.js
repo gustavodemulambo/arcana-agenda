@@ -1,4 +1,4 @@
-const VERSAO = 26;
+const VERSAO = 27;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -938,19 +938,21 @@ function pedirTexto(t, num = true) { return new Promise((ok) => { const m = docu
   m.querySelector('.ghost').onclick = () => { m.remove(); ok(null); }; m.querySelector('form').onsubmit = (e) => { e.preventDefault(); const v = e.target.v.value; m.remove(); ok(v); };
   document.body.appendChild(m); m.querySelector('input').focus(); }); }
 // ---------- Metas com desconto (as mesmas regras estão no asaas-webhook.ts) ----------
-const METAS = { atendimentos: 20, descontoMeta: 10, mesesFidelidade: 6, descontoFidelidade: 5, maxFidelidade: 15, teto: 25 };
+const METAS = { atendimentos: 20, descontoMeta: 10, descontoMetaIndicado: 15, mesesFidelidade: 6, descontoFidelidade: 5, maxFidelidade: 15, teto: 25 };
 async function carregarMetas() {
   const box = document.getElementById('metas-box'), p = cachePerfil; if (!box || !p || !('assinante_desde' in p) || p.cortesia) return;
   const mes = hojeSP().slice(0, 7), [y, m] = mes.split('-').map(Number), prox = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
-  const { data } = await db.from('atendimentos').select('id').neq('status', 'cancelado').gte('inicio', ts(mes + '-01', '00:00')).lt('inicio', ts(prox, '00:00'));
-  const n = data?.length || 0, ok = n >= METAS.atendimentos, pct = Math.min(100, n / METAS.atendimentos * 100);
+  // Mesmas regras contra fraude do servidor: já aconteceu, pago, cliente com WhatsApp, 1 por cliente por dia
+  const { data } = await db.from('atendimentos').select('cliente, inicio, clientes(whatsapp)').eq('pago', true).neq('status', 'cancelado').gte('inicio', ts(mes + '-01', '00:00')).lt('inicio', ts(prox, '00:00')).lt('inicio', new Date().toISOString());
+  const dm = p.indicado_por ? METAS.descontoMetaIndicado : METAS.descontoMeta;
+  const n = new Set((data || []).filter((a) => a.clientes?.whatsapp).map((a) => a.cliente + diaSP(a.inicio))).size, ok = n >= METAS.atendimentos, pct = Math.min(100, n / METAS.atendimentos * 100);
   const meses = p.assinante_desde ? (() => { const [a, b, c] = p.assinante_desde.split('-').map(Number), [d, e, f] = hojeSP().split('-').map(Number); return (d - a) * 12 + (e - b) - (f < c ? 1 : 0); })() : 0;
   const fid = Math.min(METAS.maxFidelidade, Math.floor(meses / METAS.mesesFidelidade) * METAS.descontoFidelidade), faltam = METAS.mesesFidelidade - (meses % METAS.mesesFidelidade);
-  const prev = Math.min(METAS.teto, (ok ? METAS.descontoMeta : 0) + fid);
+  const prev = Math.min(METAS.teto, (ok ? dm : 0) + fid);
   box.innerHTML = `<section style="margin-top:24px"><h2>Metas e descontos <span>até ${METAS.teto}% na mensalidade</span></h2>
     <div class="stats"><div class="stat dest"><span class="num">${prev}%</span>desconto previsto na próxima mensalidade</div><div class="stat"><span class="num">${Number(p.desconto_atual || 0)}%</span>desconto da última cobrança</div></div>
-    <div class="painel meta"><strong>Meta do mês: ${METAS.atendimentos} atendimentos marcados</strong><span class="d">${ok ? `Meta batida! ${METAS.descontoMeta}% de desconto no mês que vem ✨` : `Faltam ${METAS.atendimentos - n} para ganhar ${METAS.descontoMeta}% de desconto no mês que vem.`}</span>
-      <div class="meta-barra"><i style="width:${pct}%"></i></div><span class="d">${n} de ${METAS.atendimentos} neste mês</span></div>
+    <div class="painel meta"><strong>Meta do mês: ${METAS.atendimentos} atendimentos marcados</strong><span class="d">${ok ? `Meta batida! ${dm}% de desconto no mês que vem ✨` : `Faltam ${METAS.atendimentos - n} para ganhar ${dm}% de desconto no mês que vem.`}${p.indicado_por ? ' <span class="st ok">Bônus de indicação: ' + METAS.descontoMetaIndicado + '% em vez de ' + METAS.descontoMeta + '%</span>' : ''}</span>
+      <div class="meta-barra"><i style="width:${pct}%"></i></div><span class="d">${n} de ${METAS.atendimentos} neste mês · contam só atendimentos que já aconteceram, marcados como pagos, de clientes com WhatsApp (1 por cliente por dia)</span></div>
     <div class="painel meta"><strong>Tempo de casa: ${METAS.descontoFidelidade}% a cada ${METAS.mesesFidelidade} meses pagando em dia (até ${METAS.maxFidelidade}%)</strong>
       <span class="d">${p.assinante_desde ? `Assinante há ${meses} ${meses === 1 ? 'mês' : 'meses'} · desconto atual de fidelidade: ${fid}%${fid < METAS.maxFidelidade ? ` · faltam ${faltam} ${faltam === 1 ? 'mês' : 'meses'} para ganhar mais ${METAS.descontoFidelidade}%` : ' · você chegou no máximo!'}` : 'Começa a contar no primeiro pagamento. Se atrasar ou cancelar, a contagem recomeça.'}</span>
       <div class="meta-barra"><i style="width:${Math.min(100, meses / (METAS.mesesFidelidade * METAS.maxFidelidade / METAS.descontoFidelidade) * 100)}%"></i></div></div>
