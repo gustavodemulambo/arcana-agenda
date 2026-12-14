@@ -1,4 +1,4 @@
-const VERSAO = 10;
+const VERSAO = 11;
 // Arcana Agenda - etapa 2: visual e navegação (dados de exemplo, sem banco ainda)
 const ic = (n, s = '') => `<svg class="ic" ${s}><use href="#${n}"/></svg>`;
 const menu = [
@@ -102,7 +102,7 @@ const telas = {
   config: () => casca('config', topo('Sua conta', 'Configurações') + `<section style="margin-top:32px">
     ${linha('<strong>Horários de atendimento</strong><span class="d">Os dias e horas em que você atende, toda semana</span>', '<a class="mini" href="#/horarios">Editar</a>')}
     ${linha('<strong>Seus dados e chave Pix</strong><span class="d">Nome, telefone e chave Pix que vão nas mensagens</span>', '<a class="mini" href="#/perfil">Editar</a>')}
-    ${linha('<strong>Assistente de configuração</strong><span class="d">Perguntas iniciais, uma por vez</span>', '<span class="breve">Chega na etapa 7</span>')}
+    ${linha('<strong>Assistente de configuração</strong><span class="d">Responder as perguntas iniciais de novo</span>', '<a class="mini" href="#/assistente">Abrir</a>')}
     ${linha('<strong>Link de agendamento</strong><span class="d">Desligado</span>', '<span class="breve">Chega na etapa 9</span>')}
     ${linha('<strong>Exportar meus dados</strong><span class="d">Baixa um arquivo com tudo</span>', '<button class="mini" onclick="exportar()">Exportar</button>')}
     ${linha('<strong>Excluir conta</strong><span class="d">Apaga todos os dados para sempre</span>', '<button class="mini" style="color:#E57373;border-color:#E57373" onclick="excluirConta()">Excluir</button>')}</section>
@@ -148,7 +148,7 @@ async function esqueci(e) { e.preventDefault(); if (!db) return semBanco();
 async function novaSenha(e) { e.preventDefault();
   const { error } = await db.auth.updateUser({ password: dados(e).senha });
   error ? msg(erroPt(error)) : (location.hash = '#/hoje'); return false; }
-async function sair() { if (db) await db.auth.signOut(); location.hash = '#/entrar'; }
+async function sair() { cachePerfil = null; cacheModelos = null; localStorage.removeItem('assistente'); localStorage.removeItem('pulouAssistente'); if (db) await db.auth.signOut(); location.hash = '#/entrar'; }
 async function exportar() {
   const tabelas = ['perfis', 'servicos', 'horarios_semanais', 'bloqueios', 'clientes', 'atendimentos', 'modelos_mensagem', 'aceites'];
   const tudo = {}; for (const t of tabelas) tudo[t] = (await db.from(t).select('*')).data;
@@ -373,7 +373,7 @@ function formAtend(d = ag.data, h = '') {
     <div class="duas" style="gap:16px"><div><label>Cliente</label><select name="cliente" required>${ag.clientes.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></div>
     <div><label>Serviço</label><select name="servico" required>${ag.servicos.map((s) => `<option value="${s.id}">${esc(s.nome)} · ${s.duracao_min} min · ${brl(s.valor)}</option>`).join('')}</select></div>
     <div><label>Dia</label>${campoDia(d)}</div><div><label>Hora</label><input name="hora" required value="${h}" inputmode="numeric" placeholder="14:00" maxlength="5"></div>
-    <div><label>Forma de pagamento</label><select name="pag"><option>Pix</option><option>Dinheiro</option><option>Cartão</option><option>Transferência</option></select></div>
+    <div><label>Forma de pagamento</label><select name="pag">${(cachePerfil?.formas_pagamento || 'Pix, Dinheiro, Cartão, Transferência').split(', ').map((x) => `<option>${esc(x)}</option>`).join('')}</select></div>
     <div><label>Já está pago?</label><select name="pago"><option value="">Não</option><option value="1">Sim</option></select></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold">Marcar</button><button type="button" class="btn ghost" onclick="document.getElementById('form-at').innerHTML=''">Cancelar</button></div><p id="msg" class="nota" role="alert"></p></form>`;
   const f = document.querySelector('#form-at select'); f.focus(); f.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -532,7 +532,8 @@ async function carregarHoje() {
   if (erro) return box.innerHTML = `<p class="nota">${esc(erro.error.message)}</p>`;
   const at = hj.data, faltaLemb = at.filter((a) => !a.lembrete_enviado && new Date(a.inicio) > new Date()), faltaTotal = pend.data.reduce((t, a) => t + Number(a.valor || 0), 0);
   const prox = at.find((a) => new Date(a.inicio) > new Date());
-  box.innerHTML = `<div class="stats"><div class="stat dest"><span class="num">${at.length}</span>atendimento${at.length === 1 ? '' : 's'} hoje${prox ? ' · o próximo às ' + horaSP(prox.inicio) : ''}</div>
+  const p = await perfil(); const faltaConfig = p.assistente_ok === false ? `<div class="aviso" style="margin-top:24px">Sua configuração inicial ainda não foi feita. <a class="link" href="#/assistente">Fazer agora</a> (leva uns 3 minutos)</div>` : '';
+  box.innerHTML = faltaConfig + `<div class="stats"><div class="stat dest"><span class="num">${at.length}</span>atendimento${at.length === 1 ? '' : 's'} hoje${prox ? ' · o próximo às ' + horaSP(prox.inicio) : ''}</div>
     <div class="stat"><span class="num">${faltaLemb.length}</span>lembrete${faltaLemb.length === 1 ? '' : 's'} para enviar</div><div class="stat"><span class="num">${brl(faltaTotal)}</span>falta receber</div></div>
     <section><h2>Atendimentos <span>${at.length} hoje</span></h2>${at.length ? at.map((a) => `<div class="row"><span class="hora">${horaSP(a.inicio)}</span><div><strong>${esc(a.clientes?.nome)}</strong><span class="d">${esc(a.servicos?.nome || '')} · ${brl(a.valor)}</span></div>
       <span class="st ${a.pago ? 'ok' : 'warn'}">${ic(a.pago ? 'check' : 'clock')}${a.pago ? 'Pago' : 'Falta pagar'}</span>
@@ -542,6 +543,127 @@ async function carregarHoje() {
     <section><h2>Amanhã <span>${nomeDia(am)}</span></h2>${amanha.data.length ? amanha.data.map((a) => linha(`<strong>${horaSP(a.inicio)} · ${esc(a.clientes?.nome)}</strong><span class="d">${esc(a.servicos?.nome || '')}</span>`, `<button class="mini" onclick="enviarMsg('confirmacao','${a.id}')">${ic('send')}Confirmar</button>`)).join('') : `<div class="vazio">${lua}<p>Nenhum atendimento marcado para amanhã.</p></div>`}</section></div>`;
 }
 async function pagoHoje(id) { const { error } = await db.from('atendimentos').update({ pago: true }).eq('id', id); if (error) return aviso(error.message); carregarHoje(); }
+
+
+// ---------- Etapa 7: ASSISTENTE DE CONFIGURAÇÃO (com voz do navegador) ----------
+const Reconhecedor = window.SpeechRecognition || window.webkitSpeechRecognition;
+const temVoz = !!Reconhecedor;
+const NOMES_DIAS = [1, 2, 3, 4, 5, 6, 0];
+let A = null; // respostas
+const novoA = () => ({ hist: [], passo: 'nome', nome: '', servicos: [], atual: {}, pagamentos: [], pix: '', dias: [], horas: {}, diaIdx: 0 });
+const salvarA = () => localStorage.assistente = JSON.stringify(A);
+const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+
+const PASSOS = {
+  nome: () => ({ titulo: 'Como você quer ser chamado(a) nas mensagens?', tipo: 'texto', valor: A.nome || cachePerfil?.nome || '', ex: 'Ex.: Mãe Rosa, Tarô da Ana' }),
+  s_nome: () => ({ titulo: A.servicos.length ? 'Qual o próximo serviço?' : 'Qual serviço você oferece?', tipo: 'texto', valor: A.atual.nome || '', ex: 'Ex.: Leitura de tarô',
+    opcoes: ['Leitura de tarô', 'Jogo de búzios', 'Numerologia', 'Mapa astral', 'Reiki', 'Limpeza espiritual'] }),
+  s_valor: () => ({ titulo: `Quanto custa <i>${esc(A.atual.nome)}</i>?`, tipo: 'texto', teclado: 'decimal', valor: A.atual.valor ?? '', ex: 'Ex.: 120', opcoes: ['R$ 50', 'R$ 80', 'R$ 100', 'R$ 120', 'R$ 150', 'R$ 200'] }),
+  s_dur: () => ({ titulo: `Quanto tempo dura <i>${esc(A.atual.nome)}</i>?`, tipo: 'texto', teclado: 'numeric', valor: A.atual.dur ?? '', ex: 'Em minutos. Ex.: 60', opcoes: ['30 min', '45 min', '60 min', '90 min', '120 min'] }),
+  s_regras: () => ({ titulo: `Tem alguma regra para <i>${esc(A.atual.nome)}</i>?`, tipo: 'area', valor: A.atual.regras ?? '', ex: 'Ex.: pagamento antecipado; remarcação com 24h de antecedência', opcoes: ['Sem regras'] }),
+  s_mais: () => ({ titulo: 'Quer cadastrar mais um serviço?', tipo: 'escolha', opcoes: ['Sim', 'Não'] }),
+  pag: () => ({ titulo: 'Quais formas de pagamento você aceita?', tipo: 'varias', opcoes: ['Pix', 'Dinheiro', 'Cartão', 'Transferência'], marcadas: A.pagamentos }),
+  pix: () => ({ titulo: 'Qual é a sua chave Pix?', tipo: 'texto', valor: A.pix || cachePerfil?.chave_pix || '', ex: 'CPF, e-mail, telefone ou chave aleatória' }),
+  dias: () => ({ titulo: 'Em quais dias da semana você atende?', tipo: 'varias', opcoes: NOMES_DIAS.map((d) => DIAS[d]), marcadas: A.dias.map((d) => DIAS[d]) }),
+  hora: () => { const d = A.dias[A.diaIdx], ant = A.horas[A.dias[A.diaIdx - 1]], at = A.horas[d] || ant || ['09:00', '18:00'];
+    return { titulo: `<i>${DIAS[d]}</i>: de que horas até que horas?`, tipo: 'horas', valor: at, opcoes: ant ? ['Igual ao dia anterior'] : ['09:00 às 18:00', '10:00 às 20:00', '14:00 às 22:00'] }; },
+  resumo: () => ({ titulo: 'Confira se está <i>tudo certo</i>', tipo: 'resumo' }),
+  repetir: () => ({ titulo: 'Repetir estes horários nos próximos meses?', tipo: 'escolha', opcoes: ['Sim, toda semana', 'Só este mês'] }),
+};
+const ORDEM = ['nome', 's_nome', 's_valor', 's_dur', 's_regras', 's_mais', 'pag', 'pix', 'dias', 'hora', 'resumo', 'repetir'];
+
+telas.assistente = () => `<div class="cx"><div class="topo" style="align-items:center"><div class="logo" style="padding:0">Arcana <i>Agenda</i></div><button class="link" onclick="pularAssistente()">Pular e fazer depois</button></div>
+  <div id="ass"><p class="nota">Carregando...</p></div></div>`;
+async function carregarAssistente() {
+  await perfil();
+  try { A = JSON.parse(localStorage.assistente || 'null'); } catch { A = null; }
+  if (!A || !PASSOS[A.passo]) A = novoA();
+  desenharPasso();
+}
+function desenharPasso() {
+  const p = PASSOS[A.passo](), n = ORDEM.indexOf(A.passo) + 1;
+  const mic = temVoz && p.tipo !== 'resumo' ? `<button type="button" class="chip" id="mic" onclick="ouvir()">${ic('mic')} Falar</button>` : '';
+  let campo = '';
+  if (p.tipo === 'texto') campo = `<input id="resp" value="${esc(p.valor)}" placeholder="${esc(p.ex)}" ${p.teclado ? `inputmode="${p.teclado}"` : ''} onkeydown="if(event.key==='Enter')avancar()">`;
+  if (p.tipo === 'area') campo = `<textarea id="resp" rows="3" placeholder="${esc(p.ex)}">${esc(p.valor)}</textarea>`;
+  if (p.tipo === 'horas') campo = `<div class="duas" style="gap:16px"><div><label>Das</label><input id="h1" value="${p.valor[0]}" inputmode="numeric" maxlength="5"></div><div><label>Às</label><input id="h2" value="${p.valor[1]}" inputmode="numeric" maxlength="5"></div></div>`;
+  if (p.tipo === 'resumo') campo = resumoHTML();
+  const chips = p.opcoes ? `<div class="chips">${p.opcoes.map((o) => `<button type="button" class="chip ${p.marcadas?.includes(o) ? 'on' : ''}" onclick="escolher(this, ${JSON.stringify(o).replace(/"/g, '&quot;')})">${esc(o)}</button>`).join('')}${mic}</div>` : mic ? `<div class="chips">${mic}</div>` : '';
+  const botoes = p.tipo === 'escolha' ? '' : `<button class="btn gold" onclick="avancar()">${p.tipo === 'resumo' ? 'Está tudo certo' : 'Continuar'}</button>`;
+  document.getElementById('ass').innerHTML = `<p class="nota">Passo ${n} de ${ORDEM.length}${A.passo.startsWith('s_') ? ` · serviço ${A.servicos.length + 1}` : ''}${A.passo === 'hora' ? ` · dia ${A.diaIdx + 1} de ${A.dias.length}` : ''}</p>
+    <div class="prog"><div style="width:${Math.round(n / ORDEM.length * 100)}%"></div></div>
+    <h2 style="font-size:40px">${p.titulo}</h2><div class="painel">${campo}${chips}<p id="voz" class="nota" role="status"></p></div>
+    <p style="margin-top:24px;display:flex;gap:8px;flex-wrap:wrap">${A.hist.length ? '<button class="btn ghost" onclick="voltarPasso()">Voltar</button>' : ''}${botoes}</p><p id="msg" class="nota" role="alert"></p>
+    ${!temVoz && A.passo === 'nome' ? '<p class="nota">Seu navegador não tem reconhecimento de voz. Tudo bem: é só digitar ou tocar nas opções.</p>' : ''}`;
+  document.querySelector('#resp, #h1')?.focus();
+}
+function escolher(el, o) {
+  const p = PASSOS[A.passo]();
+  if (p.tipo === 'varias') return el.classList.toggle('on');
+  if (p.tipo === 'escolha') return avancar(o);
+  if (p.tipo === 'horas') { const [a, b] = o === 'Igual ao dia anterior' ? A.horas[A.dias[A.diaIdx - 1]] : o.split(' às '); document.getElementById('h1').value = a; document.getElementById('h2').value = b; return; }
+  document.getElementById('resp').value = o === 'Sem regras' ? '' : o.replace(/^R\$ /, '').replace(/ min$/, '');
+  if (o === 'Sem regras') avancar();
+}
+function irPara(passo) { A.hist.push([A.passo, A.diaIdx]); A.passo = passo; salvarA(); desenharPasso(); }
+function voltarPasso() { const [p, d] = A.hist.pop(); A.passo = p; A.diaIdx = d; salvarA(); desenharPasso(); }
+function avancar(escolha) {
+  const v = document.getElementById('resp')?.value.trim() ?? '';
+  const marcadas = [...document.querySelectorAll('#ass .chip.on')].map((x) => x.textContent.trim());
+  switch (A.passo) {
+    case 'nome': if (!v) return msg('Escreva como quer ser chamado(a).'); A.nome = v; return irPara('s_nome');
+    case 's_nome': if (!v) return msg('Escreva o nome do serviço.'); A.atual = { nome: v }; return irPara('s_valor');
+    case 's_valor': { const n = Number(v.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.')); if (!v || isNaN(n)) return msg('Digite o valor, por exemplo 120.'); A.atual.valor = n; return irPara('s_dur'); }
+    case 's_dur': { const n = parseInt(v); if (!n || n < 5) return msg('Digite a duração em minutos, por exemplo 60.'); A.atual.dur = n; return irPara('s_regras'); }
+    case 's_regras': A.atual.regras = v; A.servicos.push(A.atual); A.atual = {}; return irPara('s_mais');
+    case 's_mais': return irPara(escolha === 'Sim' ? 's_nome' : 'pag');
+    case 'pag': if (!marcadas.length) return msg('Escolha pelo menos uma forma.'); A.pagamentos = marcadas; return irPara(marcadas.includes('Pix') ? 'pix' : 'dias');
+    case 'pix': A.pix = v; return irPara('dias');
+    case 'dias': if (!marcadas.length) return msg('Escolha pelo menos um dia.'); A.dias = NOMES_DIAS.filter((d) => marcadas.includes(DIAS[d])); A.diaIdx = 0; return irPara('hora');
+    case 'hora': { const h = { a: document.getElementById('h1').value, b: document.getElementById('h2').value }; if (!normHora(h, 'a') || !normHora(h, 'b')) return;
+      if (h.a >= h.b) return msg('O horário final precisa ser depois do inicial.');
+      A.horas[A.dias[A.diaIdx]] = [h.a, h.b];
+      if (A.diaIdx < A.dias.length - 1) { A.hist.push([A.passo, A.diaIdx]); A.diaIdx++; salvarA(); return desenharPasso(); }
+      return irPara('resumo'); }
+    case 'resumo': return irPara('repetir');
+    case 'repetir': return concluirAssistente(escolha === 'Só este mês');
+  }
+}
+function resumoHTML() {
+  return `<section style="margin:0"><h2>Você <span><button class="link" onclick="editarDe('nome')">mudar</button></span></h2><p>${esc(A.nome)}</p></section>
+  <section><h2>Serviços <span><button class="link" onclick="A.servicos=[];editarDe('s_nome')">refazer</button></span></h2>${A.servicos.map((s) => linha(`<strong>${esc(s.nome)}</strong><span class="d">${s.dur} min · ${brl(s.valor)}${s.regras ? ' · ' + esc(s.regras) : ''}</span>`, '')).join('')}</section>
+  <section><h2>Pagamento <span><button class="link" onclick="editarDe('pag')">mudar</button></span></h2><p>${esc(A.pagamentos.join(', '))}${A.pix ? ' · Pix: ' + esc(A.pix) : ''}</p></section>
+  <section style="margin-bottom:16px"><h2>Horários <span><button class="link" onclick="editarDe('dias')">mudar</button></span></h2>${A.dias.map((d) => linha(`<strong>${DIAS[d]}</strong>`, `<span>${A.horas[d][0]} às ${A.horas[d][1]}</span>`)).join('')}</section>`;
+}
+function editarDe(passo) { irPara(passo); }
+async function concluirAssistente(soEsteMes) {
+  msg('Salvando...');
+  const { data: { user } } = await db.auth.getUser();
+  const r1 = await db.from('perfis').update({ nome: A.nome, chave_pix: A.pix || cachePerfil?.chave_pix || null, formas_pagamento: A.pagamentos.join(', '), assistente_ok: true }).eq('id', user.id);
+  if (r1.error) return msg(r1.error.message.includes('column') || r1.error.message.includes('permission') ? 'Falta rodar o arquivo 05-assistente.sql no Supabase.' : r1.error.message);
+  if (A.servicos.length) { const r = await db.from('servicos').insert(A.servicos.map((s) => ({ nome: s.nome, valor: s.valor, duracao_min: s.dur, regras: s.regras || null, ativo: true }))); if (r.error) return msg(r.error.message); }
+  let r = await db.from('horarios_semanais').delete().eq('dono', user.id); if (r.error) return msg(r.error.message);
+  r = await db.from('horarios_semanais').insert(A.dias.map((d) => ({ dia_semana: d, inicio: A.horas[d][0], fim: A.horas[d][1] }))); if (r.error) return msg(r.error.message);
+  if (soEsteMes) { const x = new Date(hojeSP().slice(0, 8) + '01T12:00:00Z'); x.setUTCMonth(x.getUTCMonth() + 1); const ini = x.toISOString().slice(0, 10);
+    await db.from('bloqueios').insert({ inicio: ts(ini, '00:00'), fim: ts(addDias(ini, 3650), '00:00'), motivo: 'Horários valem só até o fim do mês (assistente). Desbloqueie quando quiser.' }); }
+  localStorage.removeItem('assistente'); localStorage.removeItem('pulouAssistente'); cachePerfil = null;
+  aviso('Tudo pronto! Sua agenda está configurada.'); location.hash = '#/hoje';
+}
+function pularAssistente() { localStorage.pulouAssistente = '1'; location.hash = '#/hoje'; }
+function ouvir() {
+  const r = new Reconhecedor(); r.lang = 'pt-BR'; r.interimResults = false; const v = document.getElementById('voz'), b = document.getElementById('mic');
+  v.textContent = 'Ouvindo... pode falar.'; b.classList.add('on');
+  r.onresult = (e) => { const t = e.results[0][0].transcript; v.textContent = `Entendi: "${t}"`; const p = PASSOS[A.passo]();
+    const achou = p.opcoes?.find((o) => norm(t).includes(norm(o).replace(/^r\$ /, '').replace(/ min$/, '')));
+    if (p.tipo === 'escolha' || p.tipo === 'varias') { if (p.tipo === 'escolha') { const o = p.opcoes.find((o) => norm(t).startsWith(norm(o).split(',')[0])); return o ? avancar(o) : (v.textContent += ' — não entendi, toque numa opção.'); }
+      return p.opcoes.forEach((o, i) => { if (norm(t).includes(norm(o).slice(0, 4))) document.querySelectorAll('#ass .chip')[i].classList.add('on'); }); }
+    if (p.tipo === 'horas') { const hs = t.match(/\d{1,2}(:\d{2})?/g); if (hs?.length >= 2) { document.getElementById('h1').value = hs[0]; document.getElementById('h2').value = hs[1]; } return; }
+    const campo = document.getElementById('resp'); if (!campo) return;
+    campo.value = ['s_valor', 's_dur'].includes(A.passo) ? (t.match(/\d+([.,]\d+)?/)?.[0] || (achou ? achou.replace(/^R\$ /, '').replace(/ min$/, '') : t)) : (achou || t.charAt(0).toUpperCase() + t.slice(1)); };
+  r.onerror = (e) => { v.textContent = e.error === 'not-allowed' ? 'O navegador não deixou usar o microfone. Pode digitar.' : 'Não consegui ouvir. Tente de novo ou digite.'; };
+  r.onend = () => b.classList.remove('on');
+  r.start();
+}
 
 // Admin real
 telas.admin = () => `<div class="cx" style="max-width:760px">${topo('Somente o dono do sistema', 'Administrador')}<section id="admin" style="margin-top:32px"><p class="nota">Carregando...</p></section><p class="nota">Este painel não mostra clientes nem anotações de ninguém.</p></div>`;
@@ -569,6 +691,7 @@ async function abrir() {
   if (db && !PUBLICAS.includes(rota)) {
     const { data } = await db.auth.getSession();
     if (!data.session) { location.hash = '#/entrar'; return; }
+    if (rota === 'hoje' && !localStorage.pulouAssistente) { const p = await perfil(); if (p.assistente_ok === false) { location.hash = '#/assistente'; return; } }
   }
   document.getElementById('app').innerHTML = telas[rota]();
   window.scrollTo(0, 0);
@@ -576,6 +699,7 @@ async function abrir() {
   if (rota === 'servicos') carregarServicos();
   if (rota === 'agenda') carregarAgenda();
   if (rota === 'hoje') carregarHoje();
+  if (rota === 'assistente') carregarAssistente();
   if (rota === 'mensagens') carregarMensagens();
   if (rota === 'perfil') carregarPerfil();
   if (rota === 'horarios') carregarHorarios();
