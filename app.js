@@ -1,4 +1,4 @@
-const VERSAO = 42;
+const VERSAO = 43;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -901,21 +901,21 @@ function comissao(ind) {
 }
 function adminIndicacoes() {
   if (admin.semIndicacao) return '<div class="aviso">Falta rodar o arquivo 09-indicacao.sql no Supabase.</div>';
-  const [y, m] = admin.mes.split('-'), tot = admin.ind.reduce((t, i) => t + comissao(i).valor, 0);
+  const [y, m] = admin.mes.split('-'), tot = admin.ind.filter((i) => !i.wallet_id).reduce((t, i) => t + comissao(i).valor, 0);
   return `<form class="painel ind-form" onsubmit="return salvarIndicador(event)"><div><label>Nome do influenciador</label><input name="nome" required placeholder="Ex.: Thaline do Axé"></div>
     <div><label>Código</label><input name="codigo" required placeholder="Ex.: THALINE" autocapitalize="characters" maxlength="20"></div>
     <div><label>Chave Pix</label><input name="pix" placeholder="Para pagar a comissão"></div><div><label>Comissão (%)</label><input name="percentual" value="20" inputmode="decimal"></div><div><label>Carteira Asaas (walletId)</label><input name="wallet" placeholder="Para a divisão automática"></div>
     <button class="btn gold">${ic('plus')}Adicionar</button><p id="msg" class="nota" role="alert" style="grid-column:1/-1;margin:0"></p></form>
     <div class="topo" style="margin-top:24px"><div><small>Comissões de</small><h2 style="margin:0">${MESES[m - 1][0].toUpperCase() + MESES[m - 1].slice(1)} ${y}</h2></div>
     <div class="tabs"><button class="chip" onclick="mesAdmin(-1)" aria-label="Mês anterior">‹</button><button class="chip" onclick="mesAdmin(1)" aria-label="Próximo mês">›</button></div></div>
-    <div class="stats"><div class="stat dest"><span class="num">${brl(tot)}</span>a pagar no mês (todos)</div><div class="stat"><span class="num">${admin.ind.length}</span>influenciadores</div></div>
+    <div class="stats"><div class="stat dest"><span class="num">${brl(tot)}</span>a pagar por Pix (sem carteira Asaas)</div><div class="stat"><span class="num">${admin.ind.length}</span>influenciadores</div></div>
     ${admin.ind.length ? admin.ind.map((i) => { const c = comissao(i), pago = admin.pagos.find((p) => p.indicador === i.id && p.mes === admin.mes);
       return linha(`<strong>${esc(i.nome)} · <span style="letter-spacing:.06em">${esc(i.codigo)}</span>${i.ativo ? '' : ' <span class="st warn">pausado</span>'}</strong>
         <span class="d">${c.total} indicado${c.total === 1 ? '' : 's'} · ${c.pagantes} pagando · ${String(i.percentual).replace('.', ',')}% de ${brl(c.base)} = <b>${brl(c.valor)}</b>${i.pix ? ' · Pix: ' + esc(i.pix) : ''}</span>
         <span class="d">${'wallet_id' in i ? (i.wallet_id ? `Divisão automática ligada ${ic('check', 'style="width:12px;height:12px"')}` : `Sem carteira Asaas: comissão manual. <button class="link" onclick="mudarCarteira('${i.id}')">Colocar carteira</button>`) : ''}</span>
         <span class="d" style="word-break:break-all">${esc(linkIndicacao(i.codigo))}</span>`,
         `<div class="tabs"><button class="mini" onclick="copiarTexto('${esc(linkIndicacao(i.codigo))}')">Copiar link</button>
-        ${pago ? `<button class="mini" onclick="desmarcarPago('${i.id}')" title="Desfazer"><span class="st ok">${ic('check')}Pago ${brl(pago.valor)} em ${new Date(pago.pago_em).toLocaleDateString('pt-BR')}</span></button>` : c.valor ? `<button class="mini" onclick="marcarComissao('${i.id}',${c.valor})">${ic('check')}Marcar como pago</button>` : ''}
+        ${i.wallet_id ? `<span class="st ok">${ic('check')}Recebe automático pelo Asaas</span>` : pago ? `<button class="mini" onclick="desmarcarPago('${i.id}')" title="Desfazer"><span class="st ok">${ic('check')}Pago ${brl(pago.valor)} em ${new Date(pago.pago_em).toLocaleDateString('pt-BR')}</span></button>` : c.valor ? `<button class="mini" onclick="marcarComissao('${i.id}',${c.valor})">${ic('check')}Marcar como pago</button>` : ''}
         <button class="mini" style="color:var(--muted);border-color:var(--line)" onclick="pausarIndicador('${i.id}',${!i.ativo})">${i.ativo ? 'Pausar' : 'Reativar'}</button></div>`); }).join('')
     : '<p class="nota">Nenhum influenciador ainda. Adicione o primeiro acima, copie o link e mande para ele.</p>'}
     <p class="nota">Como funciona: a pessoa cria a conta pelo link do influenciador (ou digita o código). Todo mês a comissão é a porcentagem do valor do plano de cada indicado que paga. Contas de cortesia não contam. O pagamento é feito por você no Pix; depois clique em "Marcar como pago".</p>`;
