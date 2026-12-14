@@ -1,3 +1,4 @@
+const VERSAO = 9;
 // Arcana Agenda - etapa 2: visual e navegação (dados de exemplo, sem banco ainda)
 const ic = (n, s = '') => `<svg class="ic" ${s}><use href="#${n}"/></svg>`;
 const menu = [
@@ -12,7 +13,7 @@ function casca(atual, conteudo) {
   return `<div class="shell"><aside class="side" aria-label="Menu"><div class="logo">Arcana <i>Agenda</i></div>${itens}
   <div class="fim"><button class="nav" onclick="tema()">${ic('moon')}Tema claro / escuro</button>
   <a class="nav ${atual === 'config' ? 'on' : ''}" href="#/config">${ic('cog')}Configurações</a>
-  <button class="nav" onclick="sair()">${ic('send')}Sair</button></div></aside>
+  <button class="nav" onclick="sair()">${ic('send')}Sair</button><small class="nota" style="padding:0 12px">Versão ${VERSAO}</small></div></aside>
   <main>${conteudo}</main></div>
   <nav class="barra" aria-label="Menu"><a class="${atual === 'hoje' ? 'on' : ''}" href="#/hoje">${ic('sun')}Hoje</a>
   <a class="${atual === 'agenda' ? 'on' : ''}" href="#/agenda">${ic('cal')}Agenda</a>
@@ -39,7 +40,7 @@ const telas = {
   esqueci: () => publica(`<h2>Esqueci minha senha</h2><p class="nota" style="margin:-12px 0 20px">Enviaremos um link para você criar uma nova senha.</p>
     <form onsubmit="return esqueci(event)"><label>E-mail</label><input name="email" type="email" required><button class="btn gold w100">Enviar link</button><p id="msg" class="nota" role="alert"></p></form><p class="cent"><a class="link" href="#/entrar">Voltar</a></p>`),
 
-  assistente: () => `<div class="cx"><div class="logo" style="padding:0">Arcana <i>Agenda</i></div>
+  assistente: () => `<div class="cx"><div class="logo" style="padding:0">Arcana <i>Agenda</i></div><div class="aviso">O assistente chega na etapa 7. Esta tela ainda é só um desenho. <a class="link" href="#/hoje">Ir para Hoje</a></div>
     <p class="nota">Passo 3 de 8 · Configuração inicial</p><div class="prog"><div style="width:37%"></div></div>
     <h2 style="font-size:40px">Quanto custa a <i>Leitura de tarô</i>?</h2>
     <div class="painel"><label>Valor em reais</label><input placeholder="Ex.: 120"><div class="chips"><button class="chip">R$ 80</button><button class="chip on">R$ 120</button><button class="chip">R$ 150</button><button class="chip">${ic('mic')} Falar</button></div></div>
@@ -92,7 +93,7 @@ const telas = {
     <div class="painel"><p>Olá, <span class="var">{nome}</span>! Seu atendimento de <span class="var">{serviço}</span> está confirmado para <span class="var">{data}</span> às <span class="var">{hora}</span>. Valor: <span class="var">{valor}</span>. Pagamento: <span class="var">{pagamento}</span>. Leia e aceite as regras: <span class="var">{link_regras}</span></p></div>
     <p class="nota">Toque numa palavra entre chaves para inserir. Ao enviar, o WhatsApp abre com o texto pronto.</p><p style="margin-top:16px"><button class="btn gold">Salvar modelo</button></p>`),
 
-  financeiro: () => casca('financeiro', topo('Dezembro de 2026', 'Financeiro') + `
+  financeiro: () => casca('financeiro', topo('Dezembro de 2026', 'Financeiro') + `<div class="aviso">Esta tela ainda é só um desenho. O financeiro funciona de verdade na etapa 8. Por enquanto, marque pagamentos na tela Hoje ou na Agenda.</div>
     <div class="stats"><div class="stat dest"><span class="num">R$ 2.340</span>recebido no mês</div><div class="stat"><span class="num">R$ 480</span>pendente</div><div class="stat"><span class="num">24</span>atendimentos</div></div>
     <section><h2>Lançamentos</h2>
     ${linha('<strong>João P.</strong><span class="d">14/12 · Jogo de búzios · R$ 150</span>', '<span class="st warn">Pendente</span>', `<button class="mini">${ic('check')}Marcar pago</button>`)}
@@ -101,8 +102,8 @@ const telas = {
   config: () => casca('config', topo('Sua conta', 'Configurações') + `<section style="margin-top:32px">
     ${linha('<strong>Horários de atendimento</strong><span class="d">Os dias e horas em que você atende, toda semana</span>', '<a class="mini" href="#/horarios">Editar</a>')}
     ${linha('<strong>Seus dados e chave Pix</strong><span class="d">Nome, telefone e chave Pix que vão nas mensagens</span>', '<a class="mini" href="#/perfil">Editar</a>')}
-    ${linha('<strong>Assistente de configuração</strong><span class="d">Refazer as perguntas iniciais</span>', '<a class="mini" href="#/assistente">Abrir</a>')}
-    ${linha('<strong>Link de agendamento</strong><span class="d">Desligado</span>', '<button class="mini">Ligar</button>')}
+    ${linha('<strong>Assistente de configuração</strong><span class="d">Perguntas iniciais, uma por vez</span>', '<span class="breve">Chega na etapa 7</span>')}
+    ${linha('<strong>Link de agendamento</strong><span class="d">Desligado</span>', '<span class="breve">Chega na etapa 9</span>')}
     ${linha('<strong>Exportar meus dados</strong><span class="d">Baixa um arquivo com tudo</span>', '<button class="mini" onclick="exportar()">Exportar</button>')}
     ${linha('<strong>Excluir conta</strong><span class="d">Apaga todos os dados para sempre</span>', '<button class="mini" style="color:#E57373;border-color:#E57373" onclick="excluirConta()">Excluir</button>')}</section>
     <p class="nota"><a class="link" href="#/termos">Termos de Uso</a> · <a class="link" href="#/privacidade">Política de Privacidade</a> · <a class="link" href="#/admin">Administrador</a></p>`),
@@ -140,7 +141,7 @@ async function entrar(e) { e.preventDefault(); if (!db) return semBanco(); msg('
 async function criar(e) { e.preventDefault(); if (!db) return semBanco(); msg('Criando...');
   const d = dados(e); const { data, error } = await db.auth.signUp({ email: d.email, password: d.senha, options: { data: { nome: d.nome }, emailRedirectTo: location.origin + location.pathname } });
   if (error) return msg(erroPt(error)), false;
-  data.session ? (location.hash = '#/assistente') : msg('Conta criada! Abra seu e-mail e clique no link de confirmação.'); return false; }
+  data.session ? (location.hash = '#/hoje') : msg('Conta criada! Abra seu e-mail e clique no link de confirmação.'); return false; }
 async function esqueci(e) { e.preventDefault(); if (!db) return semBanco();
   const { error } = await db.auth.resetPasswordForEmail(dados(e).email, { redirectTo: location.origin + location.pathname + '#/novasenha' });
   msg(error ? erroPt(error) : 'Pronto! Se o e-mail tiver conta, você vai receber o link.'); return false; }
