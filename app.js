@@ -1,4 +1,4 @@
-const VERSAO = 21;
+const VERSAO = 22;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -51,6 +51,7 @@ const telas = {
     <button class="btn gold w100">Entrar</button><p id="msg" class="nota" role="alert"></p></form>
     <p class="cent"><a class="link" href="#/esqueci">Esqueci minha senha</a> · <a class="link" href="#/criar">Criar conta</a></p>`),
   criar: () => publica(`<h2>Criar conta</h2><form onsubmit="return criar(event)"><label>Seu nome</label><input name="nome" required><label>E-mail</label><input name="email" type="email" required><label>Senha (mínimo 8 caracteres)</label><input name="senha" type="password" minlength="8" required autocomplete="new-password">
+    <label>Código de indicação (opcional)</label><input name="codigo" value="${esc(localStorage.ref || '')}" autocapitalize="characters" placeholder="Se alguém te indicou">
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" required style="width:auto;margin:0">Li os <a class="link" href="#/termos">Termos</a> e a <a class="link" href="#/privacidade">Privacidade</a></label><br>
     <button class="btn gold w100">Criar conta</button><p id="msg" class="nota" role="alert"></p></form><p class="cent">Já tem conta? <a class="link" href="#/entrar">Entrar</a></p>`),
   esqueci: () => publica(`<h2>Esqueci minha senha</h2><p class="nota" style="margin:-12px 0 20px">Enviaremos um link para você criar uma nova senha.</p>
@@ -176,7 +177,7 @@ async function entrar(e) { e.preventDefault(); if (!db) return semBanco(); msg('
   const d = dados(e); const { error } = await db.auth.signInWithPassword({ email: d.email, password: d.senha });
   error ? msg(erroPt(error)) : (location.hash = '#/hoje'); return false; }
 async function criar(e) { e.preventDefault(); if (!db) return semBanco(); msg('Criando...');
-  const d = dados(e); const { data, error } = await db.auth.signUp({ email: d.email, password: d.senha, options: { data: { nome: d.nome }, emailRedirectTo: location.origin + location.pathname } });
+  const d = dados(e); if (d.codigo?.trim()) localStorage.ref = d.codigo.trim().toUpperCase(); const { data, error } = await db.auth.signUp({ email: d.email, password: d.senha, options: { data: { nome: d.nome }, emailRedirectTo: location.origin + location.pathname } });
   if (error) return msg(erroPt(error)), false;
   data.session ? (location.hash = '#/hoje') : msg('Conta criada! Abra seu e-mail e clique no link de confirmação.'); return false; }
 async function esqueci(e) { e.preventDefault(); if (!db) return semBanco();
@@ -767,6 +768,8 @@ async function alternarPago(id, pago) { const { error } = await db.from('atendim
 telas.plano = () => { const atual = cachePerfil?.plano || 'A';
   return casca('config', topo('Valores mensais', 'Seu <i>plano</i>') + `<div class="planos">${Object.entries(PLANOS).map(([k, p]) => `<div class="plano ${k === atual ? 'atual' : ''}"><h3>${p.nome}</h3><p class="preco">${brl(p.preco)}<small>/mês</small></p>
     <ul>${p.recursos.map((r) => `<li>${r}</li>`).join('')}</ul>${k === atual ? '<span class="st ok">' + ic('check') + 'Seu plano atual</span>' : ''}</div>`).join('')}</div>
+    ${cachePerfil?.cortesia ? `<div class="aviso">${ic('spark')} Sua conta é cortesia: você não paga mensalidade.</div>` : ''}
+    ${cachePerfil && 'indicado_por' in cachePerfil && !cachePerfil.indicado_por ? `<form class="painel" style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap;align-items:end" onsubmit="return informarCodigo(event)"><div style="flex:1;min-width:200px"><label>Alguém te indicou? Digite o código</label><input name="codigo" autocapitalize="characters" style="margin:0" required></div><button class="btn ghost">Confirmar</button><p id="msg" class="nota" role="alert" style="width:100%;margin:0"></p></form>` : ''}
     <p class="nota">Por enquanto não há cobrança automática. Para mudar de plano, fale com o suporte e a liberação é feita manualmente.</p>`); };
 
 
@@ -843,16 +846,78 @@ async function recusarPedido(id) { if (!(await confirmar('Recusar este pedido? O
   await db.from('pedidos_agendamento').update({ status: 'recusado' }).eq('id', id); carregarPedidos(); }
 
 // Admin real
-telas.admin = () => casca('config', topo('Somente o dono do sistema', 'Administrador') + `<div id="admin-res" class="stats"></div><section id="admin"><p class="nota">Carregando...</p></section><p class="nota">Este painel mostra só e-mail, data, plano e quantidade de contatos. Nunca mostra clientes nem anotações.</p>`);
+telas.admin = () => casca('config', topo('Somente o dono do sistema', 'Administrador') + `<div id="admin-res" class="stats"></div><section id="admin"><p class="nota">Carregando...</p></section><p class="nota">Este painel mostra só e-mail, data, plano, quantidade de contatos e indicações. Nunca mostra clientes nem anotações.</p>`);
+let admin = { aba: 'usuarios', mes: hojeSP().slice(0, 7), usuarios: [], ind: [], pagos: [] };
 async function carregarAdmin() {
   const box = document.getElementById('admin'); if (!box || !db) return;
   const { data, error } = await db.rpc('admin_usuarios');
   if (error) return box.innerHTML = `<div class="aviso">${error.message.includes('negado') ? 'Sua conta ainda não é administradora. Rode o arquivo 06-administrador.sql no Supabase.' : esc(error.message)}</div>`;
-  const cont = { A: 0, B: 0, C: 0 }; data.forEach((u) => cont[u.plano]++);
-  document.getElementById('admin-res').innerHTML = `<div class="stat dest"><span class="num">${data.length}</span>usuários</div>` + Object.entries(PLANOS).map(([k, p]) => `<div class="stat"><span class="num">${cont[k]}</span>${p.nome}</div>`).join('');
-  box.innerHTML = `<h2>Usuários</h2>` + data.map((u) => linha(`<strong>${esc(u.email)}</strong><span class="d">desde ${new Date(u.desde).toLocaleDateString('pt-BR')} · ${u.contatos} contatos</span>`,
-    `<div class="tabs">${Object.entries(PLANOS).map(([k, p]) => `<button class="chip ${u.plano === k ? 'on' : ''}" onclick="mudarPlano('${u.id}','${k}')">${p.nome}</button>`).join('')}</div>`)).join(''); }
+  admin.usuarios = data;
+  const [i, pg] = await Promise.all([db.from('indicadores').select('*').order('nome'), db.from('comissoes_pagas').select('*')]);
+  admin.semIndicacao = !!i.error; admin.ind = i.data || []; admin.pagos = pg.data || [];
+  const cont = { A: 0, B: 0, C: 0 }; let cort = 0; data.forEach((u) => { cont[u.plano]++; if (u.cortesia) cort++; });
+  document.getElementById('admin-res').innerHTML = `<div class="stat dest"><span class="num">${data.length}</span>usuários</div>` + Object.entries(PLANOS).map(([k, p]) => `<div class="stat"><span class="num">${cont[k]}</span>${p.nome}</div>`).join('') + `<div class="stat"><span class="num">${cort}</span>cortesia</div>`;
+  desenharAdmin();
+}
+function desenharAdmin() {
+  const box = document.getElementById('admin');
+  const abas = `<div class="tabs" style="margin:24px 0 8px"><button class="chip ${admin.aba === 'usuarios' ? 'on' : ''}" onclick="admin.aba='usuarios';desenharAdmin()">Usuários</button><button class="chip ${admin.aba === 'ind' ? 'on' : ''}" onclick="admin.aba='ind';desenharAdmin()">Indicações e comissões</button></div>`;
+  box.innerHTML = abas + (admin.aba === 'usuarios' ? adminUsuarios() : adminIndicacoes());
+}
+const nomeInd = (id) => admin.ind.find((x) => x.id === id);
+function adminUsuarios() {
+  return admin.usuarios.map((u) => linha(`<strong>${esc(u.email)}</strong><span class="d">desde ${new Date(u.desde).toLocaleDateString('pt-BR')} · ${u.contatos} contatos${u.indicado_por && nomeInd(u.indicado_por) ? ' · indicado por ' + esc(nomeInd(u.indicado_por).nome) : ''}</span>`,
+    `<div class="tabs">${Object.entries(PLANOS).map(([k, p]) => `<button class="chip ${u.plano === k ? 'on' : ''}" onclick="mudarPlano('${u.id}','${k}')">${p.nome}</button>`).join('')}
+    ${'cortesia' in u ? `<button class="chip ${u.cortesia ? 'on' : ''}" onclick="mudarCortesia('${u.id}',${!u.cortesia})" title="Acesso grátis, não conta para comissão">${u.cortesia ? ic('check') : ''}Cortesia</button>` : ''}</div>`)).join('');
+}
+// Comissão do mês: soma do valor do plano de cada indicado que paga (não cortesia) × porcentagem
+function comissao(ind) {
+  const ind2 = admin.usuarios.filter((u) => u.indicado_por === ind.id), pagantes = ind2.filter((u) => !u.cortesia);
+  const base = pagantes.reduce((t, u) => t + PLANOS[u.plano].preco, 0);
+  return { total: ind2.length, pagantes: pagantes.length, base, valor: Math.round(base * ind.percentual) / 100 };
+}
+function adminIndicacoes() {
+  if (admin.semIndicacao) return '<div class="aviso">Falta rodar o arquivo 09-indicacao.sql no Supabase.</div>';
+  const [y, m] = admin.mes.split('-'), tot = admin.ind.reduce((t, i) => t + comissao(i).valor, 0);
+  return `<form class="painel ind-form" onsubmit="return salvarIndicador(event)"><div><label>Nome do influenciador</label><input name="nome" required placeholder="Ex.: Thaline do Axé"></div>
+    <div><label>Código</label><input name="codigo" required placeholder="Ex.: THALINE" autocapitalize="characters" maxlength="20"></div>
+    <div><label>Chave Pix</label><input name="pix" placeholder="Para pagar a comissão"></div><div><label>Comissão (%)</label><input name="percentual" value="20" inputmode="decimal"></div>
+    <button class="btn gold">${ic('plus')}Adicionar</button><p id="msg" class="nota" role="alert" style="grid-column:1/-1;margin:0"></p></form>
+    <div class="topo" style="margin-top:24px"><div><small>Comissões de</small><h2 style="margin:0">${MESES[m - 1][0].toUpperCase() + MESES[m - 1].slice(1)} ${y}</h2></div>
+    <div class="tabs"><button class="chip" onclick="mesAdmin(-1)" aria-label="Mês anterior">‹</button><button class="chip" onclick="mesAdmin(1)" aria-label="Próximo mês">›</button></div></div>
+    <div class="stats"><div class="stat dest"><span class="num">${brl(tot)}</span>a pagar no mês (todos)</div><div class="stat"><span class="num">${admin.ind.length}</span>influenciadores</div></div>
+    ${admin.ind.length ? admin.ind.map((i) => { const c = comissao(i), pago = admin.pagos.find((p) => p.indicador === i.id && p.mes === admin.mes);
+      return linha(`<strong>${esc(i.nome)} · <span style="letter-spacing:.06em">${esc(i.codigo)}</span>${i.ativo ? '' : ' <span class="st warn">pausado</span>'}</strong>
+        <span class="d">${c.total} indicado${c.total === 1 ? '' : 's'} · ${c.pagantes} pagando · ${String(i.percentual).replace('.', ',')}% de ${brl(c.base)} = <b>${brl(c.valor)}</b>${i.pix ? ' · Pix: ' + esc(i.pix) : ''}</span>
+        <span class="d" style="word-break:break-all">${esc(linkIndicacao(i.codigo))}</span>`,
+        `<div class="tabs"><button class="mini" onclick="copiarTexto('${esc(linkIndicacao(i.codigo))}')">Copiar link</button>
+        ${pago ? `<button class="mini" onclick="desmarcarPago('${i.id}')" title="Desfazer"><span class="st ok">${ic('check')}Pago ${brl(pago.valor)} em ${new Date(pago.pago_em).toLocaleDateString('pt-BR')}</span></button>` : c.valor ? `<button class="mini" onclick="marcarComissao('${i.id}',${c.valor})">${ic('check')}Marcar como pago</button>` : ''}
+        <button class="mini" style="color:var(--muted);border-color:var(--line)" onclick="pausarIndicador('${i.id}',${!i.ativo})">${i.ativo ? 'Pausar' : 'Reativar'}</button></div>`); }).join('')
+    : '<p class="nota">Nenhum influenciador ainda. Adicione o primeiro acima, copie o link e mande para ele.</p>'}
+    <p class="nota">Como funciona: a pessoa cria a conta pelo link do influenciador (ou digita o código). Todo mês a comissão é a porcentagem do valor do plano de cada indicado que paga. Contas de cortesia não contam. O pagamento é feito por você no Pix; depois clique em "Marcar como pago".</p>`;
+}
+const linkIndicacao = (codigo) => `${urlSite()}#/criar/${codigo}`;
+function copiarTexto(t) { navigator.clipboard?.writeText(t).then(() => aviso('Link copiado ✓'), () => aviso(t)); }
+function mesAdmin(n) { const x = new Date(admin.mes + '-01T12:00:00Z'); x.setUTCMonth(x.getUTCMonth() + n); admin.mes = x.toISOString().slice(0, 7); desenharAdmin(); }
+async function salvarIndicador(e) { e.preventDefault(); const d = dados(e);
+  const codigo = d.codigo.trim().toUpperCase().normalize('NFD').replace(/[^A-Z0-9]/g, ''); if (codigo.length < 3) return msg('O código precisa ter pelo menos 3 letras ou números, sem espaço.'), false;
+  const percentual = Number(String(d.percentual).replace(',', '.')); if (isNaN(percentual) || percentual < 0 || percentual > 100) return msg('Comissão inválida. Use um número de 0 a 100.'), false;
+  const { error } = await db.from('indicadores').insert({ nome: d.nome.trim(), codigo, pix: d.pix.trim() || null, percentual });
+  if (error) return msg(error.code === '23505' ? 'Esse código já existe. Escolha outro.' : error.message), false;
+  aviso(`${d.nome.trim()} adicionado ✓`); carregarAdmin(); return false; }
+async function pausarIndicador(id, ativo) { const { error } = await db.from('indicadores').update({ ativo }).eq('id', id); if (error) return aviso(error.message); carregarAdmin(); }
+async function marcarComissao(id, valor) { if (!(await confirmar(`Confirmar que você já pagou ${brl(valor)} no Pix?`))) return;
+  const { error } = await db.from('comissoes_pagas').insert({ indicador: id, mes: admin.mes, valor }); if (error) return aviso(error.message); aviso('Comissão marcada como paga ✓'); carregarAdmin(); }
+async function desmarcarPago(id) { if (!(await confirmar('Desfazer a marcação de pago deste mês?'))) return;
+  const { error } = await db.from('comissoes_pagas').delete().eq('indicador', id).eq('mes', admin.mes); if (error) return aviso(error.message); carregarAdmin(); }
+async function mudarCortesia(id, v) { const { error } = await db.rpc('admin_cortesia', { p_id: id, p_valor: v }); if (error) return aviso(error.message); aviso(v ? 'Conta marcada como cortesia ✓' : 'Cortesia removida ✓'); cachePerfil = null; carregarAdmin(); }
 async function mudarPlano(id, p) { const { error } = await db.rpc('admin_mudar_plano', { p_id: id, p_plano: p }); if (error) return aviso(error.message); aviso(`Plano alterado para ${PLANOS[p].nome} ✓`); cachePerfil = null; carregarAdmin(); }
+// Usuário: aplica o código de indicação guardado (link ou cadastro) uma única vez
+async function aplicarIndicacao() {
+  const p = cachePerfil; if (!localStorage.ref || !p || !('indicado_por' in p)) return; const cod = localStorage.ref; localStorage.removeItem('ref');
+  if (p.indicado_por) return; const { data } = await db.rpc('usar_codigo', { p_codigo: cod }); if (data) { p.indicado_por = true; aviso(`Indicação de ${data} registrada ✓`); } }
+async function informarCodigo(e) { e.preventDefault(); const { data, error } = await db.rpc('usar_codigo', { p_codigo: dados(e).codigo }); if (error) return msg(error.message), false;
+  if (!data) return msg('Código não encontrado. Confira e tente de novo.'), false; cachePerfil = null; aviso(`Indicação de ${data} registrada ✓`); abrir(); return false; }
 
 // Aceite público real: #/aceite/TOKEN
 async function carregarAceite(token) {
@@ -867,10 +932,11 @@ telas.aceite = () => aceiteExemplo().replace(/<div class="painel">[\s\S]*?<\/div
 async function abrir() {
   const [r, extra] = (location.hash.replace('#/', '') || 'entrar').split('/');
   const rota = telas[r] ? r : 'entrar';
+  if (rota === 'criar' && extra) localStorage.ref = decodeURIComponent(extra).toUpperCase();
   if (db && !PUBLICAS.includes(rota)) {
     const { data } = await db.auth.getSession();
     if (!data.session) { location.hash = '#/entrar'; return; }
-    await perfil();
+    await perfil(); await aplicarIndicacao();
     if (rota === 'hoje' && !localStorage.pulouAssistente) { const p = await perfil(); if (p.assistente_ok === false) { location.hash = '#/assistente'; return; } }
   }
   document.getElementById('app').innerHTML = telas[rota]();
