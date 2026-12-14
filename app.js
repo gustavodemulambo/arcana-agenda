@@ -1,4 +1,10 @@
-const VERSAO = 12;
+const VERSAO = 13;
+// Planos (valores de teste: mude aqui quando quiser)
+const PLANOS = {
+  A: { nome: 'Semente', preco: 29.90, limite: 50, recursos: ['Até 50 contatos', 'Agenda e serviços', 'Mensagens em um clique'], financeiro: false, link: false },
+  B: { nome: 'Caminho', preco: 59.90, limite: 300, recursos: ['Até 300 contatos', 'Tudo do Semente', 'Financeiro', 'Link de agendamento'], financeiro: true, link: true },
+  C: { nome: 'Reino', preco: 119.90, limite: null, recursos: ['Contatos ilimitados', 'Todos os recursos'], financeiro: true, link: true },
+};
 // Arcana Agenda - etapa 2: visual e navegação (dados de exemplo, sem banco ainda)
 const ic = (n, s = '') => `<svg class="ic" ${s}><use href="#${n}"/></svg>`;
 const menu = [
@@ -102,11 +108,12 @@ const telas = {
   config: () => casca('config', topo('Sua conta', 'Configurações') + `<section style="margin-top:32px">
     ${linha('<strong>Horários de atendimento</strong><span class="d">Os dias e horas em que você atende, toda semana</span>', '<a class="mini" href="#/horarios">Editar</a>')}
     ${linha('<strong>Seus dados e chave Pix</strong><span class="d">Nome, telefone e chave Pix que vão nas mensagens</span>', '<a class="mini" href="#/perfil">Editar</a>')}
+    ${linha(`<strong>Meu plano</strong><span class="d">${PLANOS[cachePerfil?.plano || 'A'].nome} · ${brl(PLANOS[cachePerfil?.plano || 'A'].preco)}/mês</span>`, '<a class="mini" href="#/plano">Ver planos</a>')}
     ${linha('<strong>Assistente de configuração</strong><span class="d">Responder as perguntas iniciais de novo</span>', '<a class="mini" href="#/assistente">Abrir</a>')}
     ${linha('<strong>Link de agendamento</strong><span class="d">Desligado</span>', '<span class="breve">Chega na etapa 9</span>')}
     ${linha('<strong>Exportar meus dados</strong><span class="d">Baixa um arquivo com tudo</span>', '<button class="mini" onclick="exportar()">Exportar</button>')}
     ${linha('<strong>Excluir conta</strong><span class="d">Apaga todos os dados para sempre</span>', '<button class="mini" style="color:#E57373;border-color:#E57373" onclick="excluirConta()">Excluir</button>')}</section>
-    <p class="nota"><a class="link" href="#/termos">Termos de Uso</a> · <a class="link" href="#/privacidade">Política de Privacidade</a> · <a class="link" href="#/admin">Administrador</a></p><p class="nota">Arcana Agenda · versão ${VERSAO}</p>`),
+    <p class="nota"><a class="link" href="#/termos">Termos de Uso</a> · <a class="link" href="#/privacidade">Política de Privacidade</a>${cachePerfil?.admin ? ' · <a class="link" href="#/admin">Administrador</a>' : ''}</p><p class="nota">Arcana Agenda · versão ${VERSAO}</p>`),
 
   mais: () => casca('mais', topo('', 'Mais') + `<section style="margin-top:24px">${[['servicos', 'Serviços'], ['mensagens', 'Mensagens'], ['financeiro', 'Financeiro'], ['config', 'Configurações']].map(([r, t]) => linha(`<a href="#/${r}"><strong>${t}</strong></a>`, '')).join('')}
     ${linha('<strong>Tema claro / escuro</strong>', '<button class="mini" onclick="tema()">Trocar</button>')}</section>`),
@@ -682,15 +689,44 @@ function ouvirHoras(id) { iniciarVoz(false, (t) => { const hs = t.replace(/(\d+)
     document.getElementById(id + 'a').value = a; document.getElementById(id + 'b').value = b; document.getElementById('voz').textContent = `Entendi: das ${a} às ${b}.`; }
   else document.getElementById('voz').textContent = `Ouvi "${t}", mas não achei os horários. Diga, por exemplo, "das 9 às 17".`; }); }
 
+
+// ---------- Etapa 8: FINANCEIRO E PLANOS ----------
+let finMes = hojeSP().slice(0, 7);
+telas.financeiro = () => casca('financeiro', `<div class="topo"><div><small>Financeiro</small><h1 id="fin-tit"></h1></div><div class="tabs"><button class="chip" onclick="mesFin(-1)" aria-label="Mês anterior">‹</button><button class="chip" onclick="finMes=hojeSP().slice(0,7);carregarFinanceiro()">Este mês</button><button class="chip" onclick="mesFin(1)" aria-label="Próximo mês">›</button></div></div><div id="fin"><p class="nota">Carregando...</p></div>`);
+function mesFin(n) { const x = new Date(finMes + '-01T12:00:00Z'); x.setUTCMonth(x.getUTCMonth() + n); finMes = x.toISOString().slice(0, 7); carregarFinanceiro(); }
+async function carregarFinanceiro() {
+  const [y, m] = finMes.split('-'); document.getElementById('fin-tit').innerHTML = `${capital(MESES[m - 1])} <i>${y}</i>`;
+  const box = document.getElementById('fin'); const p = await perfil();
+  if (!PLANOS[p.plano || 'A'].financeiro) return box.innerHTML = `<div class="vazio" style="margin-top:32px">${lua}<p>O Financeiro faz parte dos planos <b>${PLANOS.B.nome}</b> e <b>${PLANOS.C.nome}</b>. Você ainda pode marcar quem pagou na tela Hoje e na Agenda. <a class="link" href="#/plano">Ver planos</a></p></div>`;
+  const ini = finMes + '-01', fim = addDias(new Date(Date.UTC(+y, +m, 0, 12)).toISOString().slice(0, 10), 1);
+  const { data, error } = await db.from('atendimentos').select(SEL_AT).gte('inicio', ts(ini, '00:00')).lt('inicio', ts(fim, '00:00')).neq('status', 'cancelado').order('inicio', { ascending: false });
+  if (error) return box.innerHTML = `<p class="nota">${esc(error.message)}</p>`;
+  const rec = data.filter((a) => a.pago).reduce((t, a) => t + Number(a.valor || 0), 0), pend = data.filter((a) => !a.pago).reduce((t, a) => t + Number(a.valor || 0), 0);
+  const porForma = {}; data.filter((a) => a.pago).forEach((a) => porForma[a.forma_pagamento || 'Outro'] = (porForma[a.forma_pagamento || 'Outro'] || 0) + Number(a.valor || 0));
+  box.innerHTML = `<div class="stats"><div class="stat dest"><span class="num">${brl(rec)}</span>recebido no mês</div><div class="stat"><span class="num">${brl(pend)}</span>pendente</div><div class="stat"><span class="num">${data.length}</span>atendimento${data.length === 1 ? '' : 's'}</div></div>
+    ${Object.keys(porForma).length ? `<p class="nota" style="margin:-24px 0 32px">Recebido por forma: ${Object.entries(porForma).map(([k, v]) => `${esc(k)} ${brl(v)}`).join(' · ')}</p>` : ''}
+    <section><h2>Lançamentos <span>${data.length}</span></h2>${data.length ? data.map((a) => `<div class="row" style="grid-template-columns:1fr auto auto"><div><strong>${esc(a.clientes?.nome)}</strong><span class="d">${dataBR(diaSP(a.inicio)).slice(0, 5)} · ${esc(a.servicos?.nome || '')} · ${brl(a.valor)}${a.forma_pagamento ? ' · ' + esc(a.forma_pagamento) : ''}</span></div>
+      <span class="st ${a.pago ? 'ok' : 'warn'}">${a.pago ? 'Pago' : 'Pendente'}</span><button class="mini" onclick="alternarPago('${a.id}',${!a.pago})">${a.pago ? 'Marcar pendente' : ic('check') + 'Marcar pago'}</button></div>`).join('')
+      : `<div class="vazio">${lua}<p>Nenhum atendimento neste mês.</p></div>`}</section>`;
+}
+async function alternarPago(id, pago) { const { error } = await db.from('atendimentos').update({ pago }).eq('id', id); if (error) return aviso(error.message); carregarFinanceiro(); }
+
+telas.plano = () => { const atual = cachePerfil?.plano || 'A';
+  return casca('config', topo('Valores mensais', 'Seu <i>plano</i>') + `<div class="planos">${Object.entries(PLANOS).map(([k, p]) => `<div class="plano ${k === atual ? 'atual' : ''}"><h3>${p.nome}</h3><p class="preco">${brl(p.preco)}<small>/mês</small></p>
+    <ul>${p.recursos.map((r) => `<li>${r}</li>`).join('')}</ul>${k === atual ? '<span class="st ok">' + ic('check') + 'Seu plano atual</span>' : ''}</div>`).join('')}</div>
+    <p class="nota">Por enquanto não há cobrança automática. Para mudar de plano, fale com o suporte e a liberação é feita manualmente.</p>`); };
+
 // Admin real
-telas.admin = () => `<div class="cx" style="max-width:760px">${topo('Somente o dono do sistema', 'Administrador')}<section id="admin" style="margin-top:32px"><p class="nota">Carregando...</p></section><p class="nota">Este painel não mostra clientes nem anotações de ninguém.</p></div>`;
+telas.admin = () => casca('config', topo('Somente o dono do sistema', 'Administrador') + `<div id="admin-res" class="stats"></div><section id="admin"><p class="nota">Carregando...</p></section><p class="nota">Este painel mostra só e-mail, data, plano e quantidade de contatos. Nunca mostra clientes nem anotações.</p>`);
 async function carregarAdmin() {
   const box = document.getElementById('admin'); if (!box || !db) return;
-  const { data, error } = await db.rpc('admin_usuarios'); if (error) return box.innerHTML = `<p class="nota">${esc(error.message)}</p>`;
-  const nomes = { A: 'Semente', B: 'Caminho', C: 'Reino' };
-  box.innerHTML = data.map((u) => linha(`<strong>${esc(u.email)}</strong><span class="d">desde ${new Date(u.desde).toLocaleDateString('pt-BR')} · ${u.contatos} contatos</span>`,
-    `<div class="tabs">${'ABC'.split('').map((p) => `<button class="chip ${u.plano === p ? 'on' : ''}" onclick="mudarPlano('${u.id}','${p}')">${nomes[p]}</button>`).join('')}</div>`)).join(''); }
-async function mudarPlano(id, p) { const { error } = await db.rpc('admin_mudar_plano', { p_id: id, p_plano: p }); error ? aviso(error.message) : carregarAdmin(); }
+  const { data, error } = await db.rpc('admin_usuarios');
+  if (error) return box.innerHTML = `<div class="aviso">${error.message.includes('negado') ? 'Sua conta ainda não é administradora. Rode o arquivo 06-administrador.sql no Supabase.' : esc(error.message)}</div>`;
+  const cont = { A: 0, B: 0, C: 0 }; data.forEach((u) => cont[u.plano]++);
+  document.getElementById('admin-res').innerHTML = `<div class="stat dest"><span class="num">${data.length}</span>usuários</div>` + Object.entries(PLANOS).map(([k, p]) => `<div class="stat"><span class="num">${cont[k]}</span>${p.nome}</div>`).join('');
+  box.innerHTML = `<h2>Usuários</h2>` + data.map((u) => linha(`<strong>${esc(u.email)}</strong><span class="d">desde ${new Date(u.desde).toLocaleDateString('pt-BR')} · ${u.contatos} contatos</span>`,
+    `<div class="tabs">${Object.entries(PLANOS).map(([k, p]) => `<button class="chip ${u.plano === k ? 'on' : ''}" onclick="mudarPlano('${u.id}','${k}')">${p.nome}</button>`).join('')}</div>`)).join(''); }
+async function mudarPlano(id, p) { const { error } = await db.rpc('admin_mudar_plano', { p_id: id, p_plano: p }); if (error) return aviso(error.message); aviso(`Plano alterado para ${PLANOS[p].nome} ✓`); cachePerfil = null; carregarAdmin(); }
 
 // Aceite público real: #/aceite/TOKEN
 async function carregarAceite(token) {
@@ -708,6 +744,7 @@ async function abrir() {
   if (db && !PUBLICAS.includes(rota)) {
     const { data } = await db.auth.getSession();
     if (!data.session) { location.hash = '#/entrar'; return; }
+    await perfil();
     if (rota === 'hoje' && !localStorage.pulouAssistente) { const p = await perfil(); if (p.assistente_ok === false) { location.hash = '#/assistente'; return; } }
   }
   document.getElementById('app').innerHTML = telas[rota]();
@@ -721,6 +758,7 @@ async function abrir() {
   if (rota === 'perfil') carregarPerfil();
   if (rota === 'horarios') carregarHorarios();
   if (rota === 'admin') carregarAdmin();
+  if (rota === 'financeiro') carregarFinanceiro();
   if (rota === 'aceite') carregarAceite(extra);
 }
 if (db) db.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') location.hash = '#/novasenha'; });
