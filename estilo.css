@@ -71,3 +71,14 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);border-c
 .aviso{border-left:3px solid var(--warn);padding:10px 14px;background:var(--surface);color:var(--muted);margin:16px 0}
 @media(max-width:860px){.pub{grid-template-columns:1fr}.pub .arte{display:none}.duas.lista{grid-template-columns:1fr}.grade{font-size:12px}.grade>div{padding:4px}}
 .cliente{text-align:left;gap:12px}.cliente:hover{background:color-mix(in srgb,var(--line) 50%,transparent)}textarea{resize:vertical}
+/* etapa 5 */
+.semana{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.sem-dia{border:1px solid var(--line);border-radius:12px;padding:10px;min-height:180px;display:flex;flex-direction:column;gap:6px;background:var(--surface)}
+.sem-cab{text-align:left;color:var(--muted);font-weight:500}.sem-cab b{font:600 24px 'Cormorant Garamond',Georgia,serif;color:var(--txt)}.hoje b,.sem-cab.hoje{color:var(--accent)}
+.sem-dia .d,.mes-dia .d{font-size:13px;color:var(--muted)}.ev{border:0;text-align:left;cursor:pointer}
+.tag-bloq{font-size:12px;color:var(--warn)}
+.mes{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.mes .cab{color:var(--muted);font-weight:700;font-size:14px;padding:4px}
+.mes-dia{border:1px solid var(--line);border-radius:10px;min-height:84px;padding:8px;text-align:left;display:flex;flex-direction:column;gap:4px;background:var(--surface)}
+.mes-dia:hover,.sem-dia:hover{border-color:var(--accent)}.mes-dia.hoje{border-color:var(--gold)}
+.link{color:var(--accent);font-weight:700;text-decoration:underline}
+@media(max-width:860px){.semana{grid-template-columns:1fr}.sem-dia{min-height:auto}.mes-dia{min-height:56px;padding:4px}.mes-dia .ev{font-size:11px;padding:2px 4px}.mes-dia .d{display:none}}

@@ -99,7 +99,7 @@ const telas = {
     ${linha('<strong>Marina S.</strong><span class="d">14/12 · Leitura de tarô · R$ 120</span>', '<span class="st ok">Pago</span>', '')}</section>`),
 
   config: () => casca('config', topo('Sua conta', 'Configurações') + `<section style="margin-top:32px">
-    ${linha('<strong>Horários de atendimento</strong><span class="d">Seg a sáb, 10h às 20h</span>', '<button class="mini">Editar</button>')}
+    ${linha('<strong>Horários de atendimento</strong><span class="d">Os dias e horas em que você atende, toda semana</span>', '<a class="mini" href="#/horarios">Editar</a>')}
     ${linha('<strong>Formas de pagamento e chave Pix</strong><span class="d">Pix, dinheiro</span>', '<button class="mini">Editar</button>')}
     ${linha('<strong>Assistente de configuração</strong><span class="d">Refazer as perguntas iniciais</span>', '<a class="mini" href="#/assistente">Abrir</a>')}
     ${linha('<strong>Link de agendamento</strong><span class="d">Desligado</span>', '<button class="mini">Ligar</button>')}
@@ -258,6 +258,175 @@ async function apagarCliente(id) { if (!confirm('Apagar este cliente e todo o hi
   clienteAberto = null; document.getElementById('ficha').innerHTML = ''; carregarClientes(); }
 
 
+
+// ---------- Etapa 5: AGENDA, HORÁRIOS E IMPREVISTOS ----------
+const TZ = 'America/Sao_Paulo';
+const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const hojeSP = () => new Date().toLocaleDateString('en-CA', { timeZone: TZ });
+const addDias = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const dow = (d) => new Date(d + 'T12:00:00Z').getUTCDay();
+const ts = (d, h) => `${d}T${h}:00-03:00`; // São Paulo não tem horário de verão desde 2019
+const diaSP = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: TZ });
+const horaSP = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+const dataBR = (d) => d.split('-').reverse().join('/');
+const nomeDia = (d) => `${DIAS[dow(d)].toLowerCase()}, ${dataBR(d).slice(0, 5)}`;
+const hm = (t) => String(t).slice(0, 5);
+const minutos = (h) => { const [a, b] = hm(h).split(':').map(Number); return a * 60 + b; };
+const deMin = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const erroAgenda = (e) => e.code === '23P01' ? 'Já existe um atendimento nesse horário. Escolha outro.' : e.message;
+
+let ag = { vista: 'semana', data: hojeSP(), horarios: [], bloqueios: [], atend: [], clientes: [], servicos: [] };
+
+async function msgRemarcacao(a) {
+  if (!ag.modeloRem) { const { data } = await db.from('modelos_mensagem').select('texto').eq('tipo', 'remarcacao').maybeSingle();
+    ag.modeloRem = data?.texto || 'Olá, {nome}! Tive um imprevisto e não poderei atender no dia {data} às {hora} ({serviço}). Podemos remarcar? Me diga o melhor dia para você.'; }
+  return ag.modeloRem.replaceAll('{nome}', a.clientes?.nome?.split(' ')[0] || '').replaceAll('{serviço}', a.servicos?.nome || 'atendimento')
+    .replaceAll('{data}', dataBR(diaSP(a.inicio))).replaceAll('{hora}', horaSP(a.inicio)).replaceAll('{valor}', brl(a.valor));
+}
+
+// --- Meus horários ---
+telas.horarios = () => casca('agenda', topo('Repetem toda semana', 'Meus <i>horários</i>') + `<form class="painel" style="margin-top:32px" onsubmit="return salvarHorarios(event)"><div id="hor-lista"><p class="nota">Carregando...</p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn gold">Salvar horários</button><a class="btn ghost" href="#/agenda">Voltar para a agenda</a></div><p id="msg" class="nota" role="alert"></p></form>`);
+async function carregarHorarios() {
+  const { data } = await db.from('horarios_semanais').select('*');
+  document.getElementById('hor-lista').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => { const h = data.find((x) => x.dia_semana === d);
+    return `<div class="row" style="grid-template-columns:150px 1fr 1fr"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--txt)"><input type="checkbox" name="at${d}" ${h ? 'checked' : ''} style="width:auto;margin:0">${DIAS[d]}</label>
+      <div><label>Das</label><input type="time" name="ini${d}" value="${h ? hm(h.inicio) : '09:00'}" style="margin:0"></div><div><label>Às</label><input type="time" name="fim${d}" value="${h ? hm(h.fim) : '18:00'}" style="margin:0"></div></div>`; }).join('');
+}
+async function salvarHorarios(e) { e.preventDefault(); const d = dados(e); const novos = [];
+  for (let i = 0; i < 7; i++) if (d['at' + i]) { if (d['ini' + i] >= d['fim' + i]) return msg(`${DIAS[i]}: o horário final precisa ser depois do inicial.`), false; novos.push({ dia_semana: i, inicio: d['ini' + i], fim: d['fim' + i] }); }
+  const { data: { user } } = await db.auth.getUser();
+  let r = await db.from('horarios_semanais').delete().eq('dono', user.id); if (r.error) return msg(r.error.message), false;
+  if (novos.length) { r = await db.from('horarios_semanais').insert(novos); if (r.error) return msg(r.error.message), false; }
+  msg('Horários salvos ✓ Eles valem para todas as semanas.'); return false; }
+
+// --- Agenda ---
+function intervalo() {
+  if (ag.vista === 'dia') return [ag.data, addDias(ag.data, 1)];
+  if (ag.vista === 'semana') { const ini = addDias(ag.data, -((dow(ag.data) + 6) % 7)); return [ini, addDias(ini, 7)]; }
+  const ini = ag.data.slice(0, 8) + '01'; const prox = new Date(ini + 'T12:00:00Z'); prox.setUTCMonth(prox.getUTCMonth() + 1);
+  return [ini, prox.toISOString().slice(0, 10)];
+}
+telas.agenda = () => casca('agenda', `<div class="topo"><div><small id="ag-sub"></small><h1 id="ag-tit">Agenda</h1></div>
+  <div class="tabs">${['dia', 'semana', 'mes'].map((v) => `<button class="chip ${ag.vista === v ? 'on' : ''}" onclick="mudarVista('${v}')">${{ dia: 'Dia', semana: 'Semana', mes: 'Mês' }[v]}</button>`).join('')}
+  <a class="btn ghost" href="#/imprevisto">${ic('ban')}Bloquear</a><button class="btn gold" onclick="formAtend()">${ic('plus')}Marcar</button></div></div>
+  <div class="tabs" style="margin-top:16px"><button class="chip" onclick="andar(-1)" aria-label="Anterior">‹</button><button class="chip" onclick="ag.data=hojeSP();carregarAgenda()">Hoje</button><button class="chip" onclick="andar(1)" aria-label="Próximo">›</button><a class="chip" href="#/horarios">Meus horários</a></div>
+  <div id="form-at"></div><div id="ag-corpo" style="margin-top:20px"><p class="nota">Carregando...</p></div>`);
+function mudarVista(v) { ag.vista = v; abrir(); }
+function andar(n) { if (ag.vista === 'dia') ag.data = addDias(ag.data, n); else if (ag.vista === 'semana') ag.data = addDias(ag.data, 7 * n);
+  else { const x = new Date(ag.data.slice(0, 8) + '01T12:00:00Z'); x.setUTCMonth(x.getUTCMonth() + n); ag.data = x.toISOString().slice(0, 10); } carregarAgenda(); }
+async function carregarAgenda() {
+  const [ini, fim] = intervalo();
+  const [h, b, a, c, s] = await Promise.all([
+    db.from('horarios_semanais').select('*'),
+    db.from('bloqueios').select('*').lt('inicio', ts(fim, '00:00')).gt('fim', ts(ini, '00:00')),
+    db.from('atendimentos').select('*, clientes(nome,whatsapp), servicos(nome)').gte('inicio', ts(ini, '00:00')).lt('inicio', ts(fim, '00:00')).neq('status', 'cancelado').order('inicio'),
+    db.from('clientes').select('id,nome,whatsapp').order('nome'), db.from('servicos').select('*').eq('ativo', true).order('nome')]);
+  const erro = [h, b, a, c, s].find((r) => r.error); if (erro) return document.getElementById('ag-corpo').innerHTML = `<p class="nota">${esc(erro.error.message)}</p>`;
+  Object.assign(ag, { horarios: h.data, bloqueios: b.data, atend: a.data, clientes: c.data, servicos: s.data });
+  const [y, m] = ag.data.split('-');
+  document.getElementById('ag-sub').textContent = ag.vista === 'mes' ? y : ag.vista === 'semana' ? `Semana de ${dataBR(ini).slice(0, 5)} a ${dataBR(addDias(fim, -1)).slice(0, 5)}` : dataBR(ag.data);
+  document.getElementById('ag-tit').innerHTML = ag.vista === 'mes' ? `${MESES[m - 1][0].toUpperCase() + MESES[m - 1].slice(1)}` : ag.vista === 'dia' ? `${DIAS[dow(ag.data)]}` : 'Agenda';
+  document.getElementById('ag-corpo').innerHTML = ag.vista === 'dia' ? vistaDia() : ag.vista === 'semana' ? vistaSemana(ini) : vistaMes(ini, fim);
+}
+const horDoDia = (d) => ag.horarios.filter((x) => x.dia_semana === dow(d));
+const bloqDoDia = (d) => ag.bloqueios.filter((x) => new Date(x.inicio) < new Date(ts(addDias(d, 1), '00:00')) && new Date(x.fim) > new Date(ts(d, '00:00')));
+const diaTodoBloq = (d) => bloqDoDia(d).some((x) => new Date(x.inicio) <= new Date(ts(d, '00:00')) && new Date(x.fim) >= new Date(ts(addDias(d, 1), '00:00')));
+const atDoDia = (d) => ag.atend.filter((x) => diaSP(x.inicio) === d);
+function vistaSemana(ini) {
+  return `<div class="semana">${[0, 1, 2, 3, 4, 5, 6].map((i) => { const d = addDias(ini, i); const hs = horDoDia(d); const bl = diaTodoBloq(d);
+    const cab = `<button class="sem-cab ${d === hojeSP() ? 'hoje' : ''}" onclick="ag.data='${d}';mudarVista('dia')">${DIAS[dow(d)].slice(0, 3)} <b>${d.slice(8)}</b></button>`;
+    const info = bl ? '<span class="tag-bloq">Bloqueado</span>' : hs.length ? `<span class="d">${hs.map((x) => hm(x.inicio) + '–' + hm(x.fim)).join(', ')}</span>` : '<span class="d">Folga</span>';
+    const evs = atDoDia(d).map((a) => `<button class="ev" onclick="detalheAtend('${a.id}')">${horaSP(a.inicio)} · ${esc(a.clientes?.nome?.split(' ')[0])}</button>`).join('');
+    const parc = !bl ? bloqDoDia(d).map((x) => `<span class="tag-bloq">${horaSP(x.inicio)}–${horaSP(x.fim)} bloqueado</span>`).join('') : '';
+    return `<div class="sem-dia ${bl ? 'bloq' : ''}">${cab}${info}${parc}${evs}</div>`; }).join('')}</div>
+    <p class="nota">Clique no dia para ver os horários livres. O sistema não deixa marcar duas pessoas no mesmo horário.</p>`;
+}
+function vistaMes(ini, fim) {
+  let cel = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((x) => `<div class="cab">${x}</div>`).join('') + '<div></div>'.repeat((dow(ini) + 6) % 7);
+  for (let d = ini; d < fim; d = addDias(d, 1)) { const n = atDoDia(d).length; const bl = diaTodoBloq(d);
+    cel += `<button class="mes-dia ${bl ? 'bloq' : ''} ${d === hojeSP() ? 'hoje' : ''}" onclick="ag.data='${d}';mudarVista('dia')"><b>${Number(d.slice(8))}</b>${n ? `<span class="ev">${n} atend.</span>` : ''}${bl ? '<span class="d">bloqueado</span>' : !horDoDia(d).length ? '<span class="d">folga</span>' : ''}</button>`; }
+  return `<div class="mes">${cel}</div>`;
+}
+function livres(d) {
+  if (diaTodoBloq(d)) return [];
+  const passo = 30, ocup = [...atDoDia(d).map((a) => [new Date(a.inicio), new Date(a.fim)]), ...bloqDoDia(d).map((b) => [new Date(b.inicio), new Date(b.fim)])];
+  const res = []; for (const h of horDoDia(d)) for (let m = minutos(h.inicio); m < minutos(h.fim); m += passo) {
+    const t = new Date(ts(d, deMin(m))); if (t < new Date()) continue;
+    if (!ocup.some(([a, b]) => t >= a && t < b)) res.push(deMin(m)); }
+  return res;
+}
+function vistaDia() {
+  const d = ag.data, at = atDoDia(d), lv = livres(d);
+  const bl = diaTodoBloq(d) ? `<div class="aviso">Este dia está bloqueado${bloqDoDia(d)[0]?.motivo ? ': ' + esc(bloqDoDia(d)[0].motivo) : ''}. <button class="link" onclick="desbloquear('${bloqDoDia(d)[0].id}')">Desbloquear</button></div>`
+    : bloqDoDia(d).map((b) => `<div class="aviso">${horaSP(b.inicio)}–${horaSP(b.fim)} bloqueado. <button class="link" onclick="desbloquear('${b.id}')">Desbloquear</button></div>`).join('');
+  return `${bl}<section><h2>Atendimentos <span>${at.length}</span></h2>${at.length ? at.map((a) => `<div class="row"><span class="hora">${horaSP(a.inicio)}</span><div><strong>${esc(a.clientes?.nome)}</strong><span class="d">${esc(a.servicos?.nome || 'Serviço')} · até ${horaSP(a.fim)} · ${brl(a.valor)}</span></div>
+    <span class="st ${a.pago ? 'ok' : 'warn'}">${a.pago ? 'Pago' : 'Falta pagar'}</span><button class="mini" onclick="detalheAtend('${a.id}')">Abrir</button></div>`).join('') : '<p class="nota">Nenhum atendimento neste dia.</p>'}</section>
+    <section><h2>Horários livres <span>${lv.length}</span></h2>${lv.length ? `<div class="chips">${lv.map((h) => `<button class="chip" onclick="formAtend('${d}','${h}')">${h}</button>`).join('')}</div>` : `<p class="nota">${horDoDia(d).length ? 'Nenhum horário livre.' : 'Você não atende neste dia da semana. Mude em <a class="link" href="#/horarios">Meus horários</a>.'}</p>`}</section>`;
+}
+function formAtend(d = ag.data, h = '') {
+  if (!ag.clientes.length) return alert('Cadastre um cliente primeiro, na tela Clientes.');
+  if (!ag.servicos.length) return alert('Cadastre um serviço ativo primeiro, na tela Serviços.');
+  document.getElementById('form-at').innerHTML = `<form class="painel" style="margin-top:24px" onsubmit="return salvarAtend(event)"><h2 style="font-size:28px;margin-bottom:16px">Marcar atendimento</h2>
+    <div class="duas" style="gap:16px"><div><label>Cliente</label><select name="cliente" required>${ag.clientes.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></div>
+    <div><label>Serviço</label><select name="servico" required>${ag.servicos.map((s) => `<option value="${s.id}">${esc(s.nome)} · ${s.duracao_min} min · ${brl(s.valor)}</option>`).join('')}</select></div>
+    <div><label>Dia</label><input type="date" name="dia" required value="${d}"></div><div><label>Hora</label><input type="time" name="hora" required value="${h}" step="300"></div>
+    <div><label>Forma de pagamento</label><select name="pag"><option>Pix</option><option>Dinheiro</option><option>Cartão</option><option>Transferência</option></select></div>
+    <div><label>Já está pago?</label><select name="pago"><option value="">Não</option><option value="1">Sim</option></select></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold">Marcar</button><button type="button" class="btn ghost" onclick="document.getElementById('form-at').innerHTML=''">Cancelar</button></div><p id="msg" class="nota" role="alert"></p></form>`;
+  const f = document.querySelector('#form-at select'); f.focus(); f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+async function salvarAtend(e) { e.preventDefault(); const d = dados(e); const s = ag.servicos.find((x) => x.id === d.servico);
+  const inicio = new Date(ts(d.dia, d.hora)); const fim = new Date(inicio.getTime() + s.duracao_min * 60000);
+  const hs = ag.horarios.filter((x) => x.dia_semana === dow(d.dia));
+  const dentro = hs.some((x) => minutos(d.hora) >= minutos(x.inicio) && minutos(d.hora) + s.duracao_min <= minutos(x.fim));
+  if (!dentro && !confirm('Este horário está fora dos seus horários de atendimento. Marcar mesmo assim?')) return false;
+  const { error } = await db.from('atendimentos').insert({ cliente: d.cliente, servico: s.id, inicio: inicio.toISOString(), fim: fim.toISOString(), valor: s.valor, forma_pagamento: d.pag, pago: !!d.pago });
+  if (error) return msg(erroAgenda(error)), false;
+  document.getElementById('form-at').innerHTML = ''; ag.data = d.dia; carregarAgenda(); return false; }
+async function detalheAtend(id) { const a = ag.atend.find((x) => x.id === id); const txt = await msgRemarcacao(a);
+  document.getElementById('form-at').innerHTML = `<div class="painel" style="margin-top:24px"><h2 style="font-size:28px">${esc(a.clientes?.nome)}</h2>
+    <p class="nota" style="margin:4px 0 16px">${nomeDia(diaSP(a.inicio))} · ${horaSP(a.inicio)} às ${horaSP(a.fim)} · ${esc(a.servicos?.nome || '')} · ${brl(a.valor)} · ${esc(a.forma_pagamento || '')}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mini" onclick="marcarPago('${id}',${!a.pago})">${ic('check')}${a.pago ? 'Marcar como pendente' : 'Marcar como pago'}</button>
+    ${a.clientes?.whatsapp ? `<a class="mini" target="_blank" rel="noopener" href="${waLink(a.clientes.whatsapp, txt)}">${ic('send')}Pedir remarcação</a>` : ''}
+    <button class="mini" style="color:#E57373;border-color:#E57373" onclick="cancelarAtend('${id}')">Cancelar atendimento</button>
+    <button class="mini" style="color:var(--muted);border-color:var(--line)" onclick="document.getElementById('form-at').innerHTML=''">Fechar</button></div></div>`;
+  document.getElementById('form-at').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+async function marcarPago(id, pago) { await db.from('atendimentos').update({ pago }).eq('id', id); document.getElementById('form-at').innerHTML = ''; carregarAgenda(); }
+async function cancelarAtend(id) { if (!confirm('Cancelar este atendimento? O horário fica livre.')) return;
+  await db.from('atendimentos').update({ status: 'cancelado' }).eq('id', id); document.getElementById('form-at').innerHTML = ''; carregarAgenda(); }
+async function desbloquear(id) { await db.from('bloqueios').delete().eq('id', id); carregarAgenda(); }
+
+// --- Bloquear / Imprevisto ---
+telas.imprevisto = () => casca('agenda', topo('Imprevisto ou folga', 'Bloquear <i>dia ou horário</i>') + `<form class="painel" style="margin-top:32px" onsubmit="return verImprevisto(event)">
+  <div class="duas" style="gap:16px"><div><label>Dia</label><input type="date" name="dia" required value="${ag.data < hojeSP() ? hojeSP() : ag.data}"></div>
+  <div><label>O que bloquear</label><select name="tipo" onchange="document.getElementById('faixa').style.display=this.value==='faixa'?'grid':'none'"><option value="dia">O dia inteiro</option><option value="faixa">Só um horário</option></select></div></div>
+  <div id="faixa" class="duas" style="gap:16px;display:none"><div><label>Das</label><input type="time" name="ini" value="12:00"></div><div><label>Às</label><input type="time" name="fim" value="14:00"></div></div>
+  <label>Motivo (só você vê)</label><input name="motivo" placeholder="Ex.: viagem, consulta médica">
+  <button class="btn gold">Continuar</button><p id="msg" class="nota" role="alert"></p></form><div id="impr"></div>`);
+let impr = null;
+async function verImprevisto(e) { e.preventDefault(); const d = dados(e);
+  const inicio = d.tipo === 'dia' ? ts(d.dia, '00:00') : ts(d.dia, d.ini), fim = d.tipo === 'dia' ? ts(addDias(d.dia, 1), '00:00') : ts(d.dia, d.fim);
+  if (new Date(fim) <= new Date(inicio)) return msg('O horário final precisa ser depois do inicial.'), false;
+  const { data, error } = await db.from('atendimentos').select('*, clientes(nome,whatsapp), servicos(nome)').lt('inicio', fim).gt('fim', inicio).neq('status', 'cancelado').order('inicio');
+  if (error) return msg(error.message), false;
+  impr = { inicio: new Date(inicio).toISOString(), fim: new Date(fim).toISOString(), motivo: d.motivo || null, atend: data };
+  const linhas = await Promise.all(data.map(async (a) => { const t = await msgRemarcacao(a);
+    return `<div class="row" style="grid-template-columns:72px 1fr auto"><span class="hora">${horaSP(a.inicio)}</span><div><strong>${esc(a.clientes?.nome)}</strong><span class="d">${esc(a.servicos?.nome || '')}</span><span class="d" style="font-style:italic">"${esc(t)}"</span></div>
+      ${a.clientes?.whatsapp ? `<a class="mini" target="_blank" rel="noopener" href="${waLink(a.clientes.whatsapp, t)}" onclick="this.outerHTML='<span class=&quot;st ok&quot;>Aberto ✓</span>'">${ic('send')}Enviar no WhatsApp</a>` : '<span class="d">sem WhatsApp</span>'}</div>`; }));
+  document.getElementById('impr').innerHTML = `<section style="margin-top:32px"><h2>${data.length ? `${data.length} pessoa${data.length > 1 ? 's estavam marcadas' : ' estava marcada'}` : 'Ninguém estava marcado'} <span>${nomeDia(d.dia)}</span></h2>
+    ${data.length ? '<p class="nota" style="margin:0 0 8px">A mensagem de remarcação já está pronta para cada um. Clique para abrir o WhatsApp.</p>' + linhas.join('') : ''}</section>
+    ${data.length ? '<label style="display:flex;gap:8px;align-items:center;color:var(--txt)"><input type="checkbox" id="canc" checked style="width:auto;margin:0">Cancelar estes atendimentos (o horário fica livre para remarcar)</label><br>' : ''}
+    <button class="btn gold" onclick="confirmarBloqueio()">Confirmar bloqueio</button>`;
+  document.getElementById('impr').scrollIntoView({ behavior: 'smooth' }); return false; }
+async function confirmarBloqueio() {
+  if (impr.atend.length && document.getElementById('canc')?.checked) {
+    const { error } = await db.from('atendimentos').update({ status: 'cancelado' }).in('id', impr.atend.map((a) => a.id)); if (error) return alert(error.message); }
+  else if (impr.atend.length) return alert('Para bloquear, os atendimentos desse horário precisam ser cancelados (marque a caixinha) ou remarcados antes.');
+  const { error } = await db.from('bloqueios').insert({ inicio: impr.inicio, fim: impr.fim, motivo: impr.motivo }); if (error) return alert(error.message);
+  ag.data = diaSP(impr.inicio); ag.vista = 'dia'; location.hash = '#/agenda'; }
+
 // Admin real
 telas.admin = () => `<div class="cx" style="max-width:760px">${topo('Somente o dono do sistema', 'Administrador')}<section id="admin" style="margin-top:32px"><p class="nota">Carregando...</p></section><p class="nota">Este painel não mostra clientes nem anotações de ninguém.</p></div>`;
 async function carregarAdmin() {
@@ -288,6 +457,8 @@ async function abrir() {
   window.scrollTo(0, 0);
   if (rota === 'clientes') carregarClientes();
   if (rota === 'servicos') carregarServicos();
+  if (rota === 'agenda') carregarAgenda();
+  if (rota === 'horarios') carregarHorarios();
   if (rota === 'admin') carregarAdmin();
   if (rota === 'aceite') carregarAceite(extra);
 }
