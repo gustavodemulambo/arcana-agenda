@@ -1,4 +1,4 @@
-const VERSAO = 25;
+const VERSAO = 26;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -770,7 +770,7 @@ telas.plano = () => { const atual = cachePerfil?.plano || 'A';
   return casca('config', topo('Valores mensais', 'Seu <i>plano</i>') + `<div class="planos">${Object.entries(PLANOS).map(([k, p]) => `<div class="plano ${k === atual ? 'atual' : ''}"><h3>${p.nome}</h3><p class="preco">${brl(p.preco)}<small>/mês</small></p>
     <ul>${p.recursos.map((r) => `<li>${r}</li>`).join('')}</ul>${k === atual ? '<span class="st ok">' + ic('check') + 'Seu plano atual</span>' : ''}
     ${db && !cachePerfil?.cortesia && 'asaas_assinatura' in (cachePerfil || {}) && !(k === atual && cachePerfil.assinatura_status === 'ativa') ? `<button class="btn ${k === atual ? 'gold' : 'ghost'} w100" style="margin-top:12px" onclick="assinar('${k}')">${k === atual ? 'Pagar este plano' : 'Assinar ' + p.nome}</button>` : ''}</div>`).join('')}</div>
-    ${statusAssinatura()}
+    ${statusAssinatura()}<div id="metas-box"></div>
     ${cachePerfil?.cortesia ? `<div class="aviso">${ic('spark')} Sua conta é cortesia: você não paga mensalidade.</div>` : ''}
     ${cachePerfil && 'indicado_por' in cachePerfil && !cachePerfil.indicado_por ? `<form class="painel" style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap;align-items:end" onsubmit="return informarCodigo(event)"><div style="flex:1;min-width:200px"><label>Alguém te indicou? Digite o código</label><input name="codigo" autocapitalize="characters" style="margin:0" required></div><button class="btn ghost">Confirmar</button><p id="msg" class="nota" role="alert" style="width:100%;margin:0"></p></form>` : ''}
     <p class="nota" ${cachePerfil && 'asaas_assinatura' in cachePerfil ? 'hidden' : ''}>Por enquanto não há cobrança automática. Para mudar de plano, fale com o suporte e a liberação é feita manualmente.</p>`); };
@@ -937,6 +937,25 @@ function pedirTexto(t, num = true) { return new Promise((ok) => { const m = docu
   m.innerHTML = `<form class="painel modal"><p>${esc(t)}</p><input name="v" required ${num ? 'inputmode="numeric"' : ''} autocomplete="off"><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button type="button" class="btn ghost">Voltar</button><button class="btn gold">Continuar</button></div></form>`;
   m.querySelector('.ghost').onclick = () => { m.remove(); ok(null); }; m.querySelector('form').onsubmit = (e) => { e.preventDefault(); const v = e.target.v.value; m.remove(); ok(v); };
   document.body.appendChild(m); m.querySelector('input').focus(); }); }
+// ---------- Metas com desconto (as mesmas regras estão no asaas-webhook.ts) ----------
+const METAS = { atendimentos: 20, descontoMeta: 10, mesesFidelidade: 6, descontoFidelidade: 5, maxFidelidade: 15, teto: 25 };
+async function carregarMetas() {
+  const box = document.getElementById('metas-box'), p = cachePerfil; if (!box || !p || !('assinante_desde' in p) || p.cortesia) return;
+  const mes = hojeSP().slice(0, 7), [y, m] = mes.split('-').map(Number), prox = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+  const { data } = await db.from('atendimentos').select('id').neq('status', 'cancelado').gte('inicio', ts(mes + '-01', '00:00')).lt('inicio', ts(prox, '00:00'));
+  const n = data?.length || 0, ok = n >= METAS.atendimentos, pct = Math.min(100, n / METAS.atendimentos * 100);
+  const meses = p.assinante_desde ? (() => { const [a, b, c] = p.assinante_desde.split('-').map(Number), [d, e, f] = hojeSP().split('-').map(Number); return (d - a) * 12 + (e - b) - (f < c ? 1 : 0); })() : 0;
+  const fid = Math.min(METAS.maxFidelidade, Math.floor(meses / METAS.mesesFidelidade) * METAS.descontoFidelidade), faltam = METAS.mesesFidelidade - (meses % METAS.mesesFidelidade);
+  const prev = Math.min(METAS.teto, (ok ? METAS.descontoMeta : 0) + fid);
+  box.innerHTML = `<section style="margin-top:24px"><h2>Metas e descontos <span>até ${METAS.teto}% na mensalidade</span></h2>
+    <div class="stats"><div class="stat dest"><span class="num">${prev}%</span>desconto previsto na próxima mensalidade</div><div class="stat"><span class="num">${Number(p.desconto_atual || 0)}%</span>desconto da última cobrança</div></div>
+    <div class="painel meta"><strong>Meta do mês: ${METAS.atendimentos} atendimentos marcados</strong><span class="d">${ok ? `Meta batida! ${METAS.descontoMeta}% de desconto no mês que vem ✨` : `Faltam ${METAS.atendimentos - n} para ganhar ${METAS.descontoMeta}% de desconto no mês que vem.`}</span>
+      <div class="meta-barra"><i style="width:${pct}%"></i></div><span class="d">${n} de ${METAS.atendimentos} neste mês</span></div>
+    <div class="painel meta"><strong>Tempo de casa: ${METAS.descontoFidelidade}% a cada ${METAS.mesesFidelidade} meses pagando em dia (até ${METAS.maxFidelidade}%)</strong>
+      <span class="d">${p.assinante_desde ? `Assinante há ${meses} ${meses === 1 ? 'mês' : 'meses'} · desconto atual de fidelidade: ${fid}%${fid < METAS.maxFidelidade ? ` · faltam ${faltam} ${faltam === 1 ? 'mês' : 'meses'} para ganhar mais ${METAS.descontoFidelidade}%` : ' · você chegou no máximo!'}` : 'Começa a contar no primeiro pagamento. Se atrasar ou cancelar, a contagem recomeça.'}</span>
+      <div class="meta-barra"><i style="width:${Math.min(100, meses / (METAS.mesesFidelidade * METAS.maxFidelidade / METAS.descontoFidelidade) * 100)}%"></i></div></div>
+    <p class="nota">O desconto entra sozinho na cobrança do mês seguinte. Meta do mês + tempo de casa somam no máximo ${METAS.teto}%.</p></section>`;
+}
 // Usuário: aplica o código de indicação guardado (link ou cadastro) uma única vez
 async function aplicarIndicacao() {
   const p = cachePerfil; if (!localStorage.ref || !p || !('indicado_por' in p)) return; const cod = localStorage.ref; localStorage.removeItem('ref');
@@ -979,6 +998,7 @@ async function abrir() {
   if (rota === 'mapa') carregarMapa();
   if (rota === 'diario') carregarDiario();
   if (rota === 'calendario') carregarCalendario();
+  if (rota === 'plano') carregarMetas();
   if (rota === 'config') carregarCfgLink();
   if (rota === 'agendar') carregarAgendar(extra);
   if (rota === 'aceite') carregarAceite(extra);

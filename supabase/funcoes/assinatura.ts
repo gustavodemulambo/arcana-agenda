@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
 
     if (acao === 'cancelar') {
       if (p.asaas_assinatura) await asaas('/subscriptions/' + p.asaas_assinatura, 'DELETE');
-      await adm.from('perfis').update({ asaas_assinatura: null, assinatura_status: 'cancelada', plano: 'A', plano_pendente: null }).eq('id', user.id);
+      await adm.from('perfis').update({ asaas_assinatura: null, assinatura_status: 'cancelada', plano: 'A', plano_pendente: null, assinante_desde: null, desconto_atual: 0 }).eq('id', user.id);
       return resp({ ok: true });
     }
     if (acao !== 'assinar' || !PRECOS[plano]) return resp({ erro: 'Pedido inválido.' }, 400);
