@@ -1,4 +1,4 @@
-const VERSAO = 11;
+const VERSAO = 12;
 // Arcana Agenda - etapa 2: visual e navegação (dados de exemplo, sem banco ainda)
 const ic = (n, s = '') => `<svg class="ic" ${s}><use href="#${n}"/></svg>`;
 const menu = [
@@ -549,121 +549,138 @@ async function pagoHoje(id) { const { error } = await db.from('atendimentos').up
 const Reconhecedor = window.SpeechRecognition || window.webkitSpeechRecognition;
 const temVoz = !!Reconhecedor;
 const NOMES_DIAS = [1, 2, 3, 4, 5, 6, 0];
-let A = null; // respostas
-const novoA = () => ({ hist: [], passo: 'nome', nome: '', servicos: [], atual: {}, pagamentos: [], pix: '', dias: [], horas: {}, diaIdx: 0 });
+const SUGESTOES = ['Leitura de tarô', 'Jogo de búzios', 'Baralho cigano', 'Numerologia', 'Mapa astral', 'Cabala', 'Reiki', 'Limpeza espiritual', 'Benzimento', 'Terapia holística'];
+let A = null, rec = null;
+const novoA = () => ({ hist: [], passo: 'nome', nome: '', servicos: [], pagamentos: [], pix: '', dias: [], igual: true, horaTodos: ['09:00', '17:00'], horas: {} });
 const salvarA = () => localStorage.assistente = JSON.stringify(A);
-const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const ORDEM = ['nome', 's_lista', 's_det', 'pag', 'pix', 'dias', 'hora', 'resumo', 'repetir'];
+const TITULOS = {
+  nome: 'Como você quer ser chamado(a) nas mensagens?', s_lista: 'Quais serviços você oferece?', s_det: 'Valor, duração e regras de cada serviço',
+  pag: 'Quais formas de pagamento você aceita?', pix: 'Qual é a sua chave Pix?', dias: 'Em quais dias da semana você atende?',
+  hora: 'Em que horário você atende?', resumo: 'Confira se está <i>tudo certo</i>', repetir: 'Repetir estes horários nos próximos meses?' };
 
-const PASSOS = {
-  nome: () => ({ titulo: 'Como você quer ser chamado(a) nas mensagens?', tipo: 'texto', valor: A.nome || cachePerfil?.nome || '', ex: 'Ex.: Mãe Rosa, Tarô da Ana' }),
-  s_nome: () => ({ titulo: A.servicos.length ? 'Qual o próximo serviço?' : 'Qual serviço você oferece?', tipo: 'texto', valor: A.atual.nome || '', ex: 'Ex.: Leitura de tarô',
-    opcoes: ['Leitura de tarô', 'Jogo de búzios', 'Numerologia', 'Mapa astral', 'Reiki', 'Limpeza espiritual'] }),
-  s_valor: () => ({ titulo: `Quanto custa <i>${esc(A.atual.nome)}</i>?`, tipo: 'texto', teclado: 'decimal', valor: A.atual.valor ?? '', ex: 'Ex.: 120', opcoes: ['R$ 50', 'R$ 80', 'R$ 100', 'R$ 120', 'R$ 150', 'R$ 200'] }),
-  s_dur: () => ({ titulo: `Quanto tempo dura <i>${esc(A.atual.nome)}</i>?`, tipo: 'texto', teclado: 'numeric', valor: A.atual.dur ?? '', ex: 'Em minutos. Ex.: 60', opcoes: ['30 min', '45 min', '60 min', '90 min', '120 min'] }),
-  s_regras: () => ({ titulo: `Tem alguma regra para <i>${esc(A.atual.nome)}</i>?`, tipo: 'area', valor: A.atual.regras ?? '', ex: 'Ex.: pagamento antecipado; remarcação com 24h de antecedência', opcoes: ['Sem regras'] }),
-  s_mais: () => ({ titulo: 'Quer cadastrar mais um serviço?', tipo: 'escolha', opcoes: ['Sim', 'Não'] }),
-  pag: () => ({ titulo: 'Quais formas de pagamento você aceita?', tipo: 'varias', opcoes: ['Pix', 'Dinheiro', 'Cartão', 'Transferência'], marcadas: A.pagamentos }),
-  pix: () => ({ titulo: 'Qual é a sua chave Pix?', tipo: 'texto', valor: A.pix || cachePerfil?.chave_pix || '', ex: 'CPF, e-mail, telefone ou chave aleatória' }),
-  dias: () => ({ titulo: 'Em quais dias da semana você atende?', tipo: 'varias', opcoes: NOMES_DIAS.map((d) => DIAS[d]), marcadas: A.dias.map((d) => DIAS[d]) }),
-  hora: () => { const d = A.dias[A.diaIdx], ant = A.horas[A.dias[A.diaIdx - 1]], at = A.horas[d] || ant || ['09:00', '18:00'];
-    return { titulo: `<i>${DIAS[d]}</i>: de que horas até que horas?`, tipo: 'horas', valor: at, opcoes: ant ? ['Igual ao dia anterior'] : ['09:00 às 18:00', '10:00 às 20:00', '14:00 às 22:00'] }; },
-  resumo: () => ({ titulo: 'Confira se está <i>tudo certo</i>', tipo: 'resumo' }),
-  repetir: () => ({ titulo: 'Repetir estes horários nos próximos meses?', tipo: 'escolha', opcoes: ['Sim, toda semana', 'Só este mês'] }),
-};
-const ORDEM = ['nome', 's_nome', 's_valor', 's_dur', 's_regras', 's_mais', 'pag', 'pix', 'dias', 'hora', 'resumo', 'repetir'];
+// separa uma frase falada ou digitada em vários serviços: "jogo de búzios, tarô e cabala"
+function separarServicos(frase) {
+  const pal = String(frase).replace(/[,;.]/g, ' , ').split(/\s+/).filter(Boolean), np = pal.map(norm), achados = [], usado = pal.map(() => false);
+  for (const s of SUGESTOES) { const ns = norm(s).split(' ');
+    for (let i = 0; i + ns.length <= np.length; i++) if (ns.every((w, k) => np[i + k] === w && !usado[i + k])) { achados.push(s); for (let k = 0; k < ns.length; k++) usado[i + k] = true; break; } }
+  let atual = []; const fecha = () => { const t = atual.join(' ').trim(); if (t.length > 2) achados.push(capital(t)); atual = []; };
+  pal.forEach((w, i) => { if (usado[i] || [',', 'e', 'mais', 'tambem', 'depois'].includes(np[i])) fecha(); else atual.push(w); }); fecha();
+  return achados;
+}
+function addServicos(lista) { for (const nome of lista) if (!A.servicos.some((s) => norm(s.nome) === norm(nome))) A.servicos.push({ nome, valor: '', dur: 60, regras: '' }); salvarA(); }
 
-telas.assistente = () => `<div class="cx"><div class="topo" style="align-items:center"><div class="logo" style="padding:0">Arcana <i>Agenda</i></div><button class="link" onclick="pularAssistente()">Pular e fazer depois</button></div>
+telas.assistente = () => `<div class="cx" style="max-width:760px"><div class="topo" style="align-items:center"><div class="logo" style="padding:0">Arcana <i>Agenda</i></div><button class="link" onclick="pularAssistente()">Pular e fazer depois</button></div>
   <div id="ass"><p class="nota">Carregando...</p></div></div>`;
 async function carregarAssistente() {
   await perfil();
   try { A = JSON.parse(localStorage.assistente || 'null'); } catch { A = null; }
-  if (!A || !PASSOS[A.passo]) A = novoA();
+  if (!A || !ORDEM.includes(A.passo) || !('igual' in A)) A = novoA();
   desenharPasso();
 }
+const micBtn = (fn = 'ouvir()') => temVoz ? `<button type="button" class="chip" id="mic" onclick="${fn}">${ic('mic')} Falar</button>` : '';
 function desenharPasso() {
-  const p = PASSOS[A.passo](), n = ORDEM.indexOf(A.passo) + 1;
-  const mic = temVoz && p.tipo !== 'resumo' ? `<button type="button" class="chip" id="mic" onclick="ouvir()">${ic('mic')} Falar</button>` : '';
-  let campo = '';
-  if (p.tipo === 'texto') campo = `<input id="resp" value="${esc(p.valor)}" placeholder="${esc(p.ex)}" ${p.teclado ? `inputmode="${p.teclado}"` : ''} onkeydown="if(event.key==='Enter')avancar()">`;
-  if (p.tipo === 'area') campo = `<textarea id="resp" rows="3" placeholder="${esc(p.ex)}">${esc(p.valor)}</textarea>`;
-  if (p.tipo === 'horas') campo = `<div class="duas" style="gap:16px"><div><label>Das</label><input id="h1" value="${p.valor[0]}" inputmode="numeric" maxlength="5"></div><div><label>Às</label><input id="h2" value="${p.valor[1]}" inputmode="numeric" maxlength="5"></div></div>`;
-  if (p.tipo === 'resumo') campo = resumoHTML();
-  const chips = p.opcoes ? `<div class="chips">${p.opcoes.map((o) => `<button type="button" class="chip ${p.marcadas?.includes(o) ? 'on' : ''}" onclick="escolher(this, ${JSON.stringify(o).replace(/"/g, '&quot;')})">${esc(o)}</button>`).join('')}${mic}</div>` : mic ? `<div class="chips">${mic}</div>` : '';
-  const botoes = p.tipo === 'escolha' ? '' : `<button class="btn gold" onclick="avancar()">${p.tipo === 'resumo' ? 'Está tudo certo' : 'Continuar'}</button>`;
-  document.getElementById('ass').innerHTML = `<p class="nota">Passo ${n} de ${ORDEM.length}${A.passo.startsWith('s_') ? ` · serviço ${A.servicos.length + 1}` : ''}${A.passo === 'hora' ? ` · dia ${A.diaIdx + 1} de ${A.dias.length}` : ''}</p>
-    <div class="prog"><div style="width:${Math.round(n / ORDEM.length * 100)}%"></div></div>
-    <h2 style="font-size:40px">${p.titulo}</h2><div class="painel">${campo}${chips}<p id="voz" class="nota" role="status"></p></div>
-    <p style="margin-top:24px;display:flex;gap:8px;flex-wrap:wrap">${A.hist.length ? '<button class="btn ghost" onclick="voltarPasso()">Voltar</button>' : ''}${botoes}</p><p id="msg" class="nota" role="alert"></p>
-    ${!temVoz && A.passo === 'nome' ? '<p class="nota">Seu navegador não tem reconhecimento de voz. Tudo bem: é só digitar ou tocar nas opções.</p>' : ''}`;
-  document.querySelector('#resp, #h1')?.focus();
-}
-function escolher(el, o) {
-  const p = PASSOS[A.passo]();
-  if (p.tipo === 'varias') return el.classList.toggle('on');
-  if (p.tipo === 'escolha') return avancar(o);
-  if (p.tipo === 'horas') { const [a, b] = o === 'Igual ao dia anterior' ? A.horas[A.dias[A.diaIdx - 1]] : o.split(' às '); document.getElementById('h1').value = a; document.getElementById('h2').value = b; return; }
-  document.getElementById('resp').value = o === 'Sem regras' ? '' : o.replace(/^R\$ /, '').replace(/ min$/, '');
-  if (o === 'Sem regras') avancar();
-}
-function irPara(passo) { A.hist.push([A.passo, A.diaIdx]); A.passo = passo; salvarA(); desenharPasso(); }
-function voltarPasso() { const [p, d] = A.hist.pop(); A.passo = p; A.diaIdx = d; salvarA(); desenharPasso(); }
-function avancar(escolha) {
-  const v = document.getElementById('resp')?.value.trim() ?? '';
-  const marcadas = [...document.querySelectorAll('#ass .chip.on')].map((x) => x.textContent.trim());
+  pararVoz(); const n = ORDEM.indexOf(A.passo) + 1; let corpo = '';
   switch (A.passo) {
-    case 'nome': if (!v) return msg('Escreva como quer ser chamado(a).'); A.nome = v; return irPara('s_nome');
-    case 's_nome': if (!v) return msg('Escreva o nome do serviço.'); A.atual = { nome: v }; return irPara('s_valor');
-    case 's_valor': { const n = Number(v.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.')); if (!v || isNaN(n)) return msg('Digite o valor, por exemplo 120.'); A.atual.valor = n; return irPara('s_dur'); }
-    case 's_dur': { const n = parseInt(v); if (!n || n < 5) return msg('Digite a duração em minutos, por exemplo 60.'); A.atual.dur = n; return irPara('s_regras'); }
-    case 's_regras': A.atual.regras = v; A.servicos.push(A.atual); A.atual = {}; return irPara('s_mais');
-    case 's_mais': return irPara(escolha === 'Sim' ? 's_nome' : 'pag');
+    case 'nome': corpo = `<input id="resp" value="${esc(A.nome || cachePerfil?.nome || '')}" placeholder="Ex.: Mãe Rosa, Tarô da Ana" onkeydown="if(event.key==='Enter')avancar()"><div class="chips">${micBtn()}</div>`; break;
+    case 's_lista': corpo = `<p class="nota" style="margin-top:0">Toque em todos os que você faz. Pode também digitar ou falar vários de uma vez, como "jogo de búzios, tarô e cabala".</p>
+      <div class="chips">${SUGESTOES.map((s) => `<button type="button" class="chip ${A.servicos.some((x) => x.nome === s) ? 'on' : ''}" onclick="alternarSug('${s}')">${s}</button>`).join('')}</div>
+      <label style="margin-top:16px">Outros serviços (separe por vírgula)</label><div style="display:flex;gap:8px"><input id="resp" placeholder="Ex.: Banho de ervas, Oráculo" onkeydown="if(event.key==='Enter'){addDigitado();event.preventDefault()}" style="margin:0"><button type="button" class="btn ghost" onclick="addDigitado()">Adicionar</button></div>
+      <div class="chips" style="margin-top:12px">${micBtn('ouvirLista()')}</div>
+      <h2 style="font-size:24px;margin-top:20px">Seus serviços (${A.servicos.length})</h2><div class="chips">${A.servicos.length ? A.servicos.map((s, i) => `<span class="chip on">${esc(s.nome)} <button type="button" aria-label="Tirar ${esc(s.nome)}" onclick="A.servicos.splice(${i},1);salvarA();desenharPasso()">✕</button></span>`).join('') : '<span class="nota">Nenhum ainda.</span>'}</div>`; break;
+    case 's_det': corpo = `<p class="nota" style="margin-top:0">Preencha o valor de cada um. Duração e regras você pode deixar como estão.</p>
+      ${A.servicos.map((s, i) => `<div class="det"><strong>${esc(s.nome)}</strong><div><label>Valor (R$)</label><input id="v${i}" value="${s.valor === '' ? '' : String(s.valor).replace('.', ',')}" inputmode="decimal" placeholder="120"></div>
+      <div><label>Duração</label><select id="d${i}">${[15, 30, 45, 60, 90, 120, 180].map((m) => `<option value="${m}" ${+s.dur === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></div>
+      <div class="regras"><label>Regras (opcional)</label><input id="r${i}" value="${esc(s.regras)}" placeholder="Ex.: pagamento antecipado"></div></div>`).join('')}
+      ${A.servicos.length > 1 ? `<button type="button" class="link" onclick="copiarRegra()">Usar a regra do primeiro em todos</button>` : ''}`; break;
+    case 'pag': corpo = `<div class="chips">${['Pix', 'Dinheiro', 'Cartão', 'Transferência'].map((o) => `<button type="button" class="chip ${A.pagamentos.includes(o) ? 'on' : ''}" onclick="this.classList.toggle('on')">${o}</button>`).join('')}</div>`; break;
+    case 'pix': corpo = `<input id="resp" value="${esc(A.pix || cachePerfil?.chave_pix || '')}" placeholder="CPF, e-mail, telefone ou chave aleatória" onkeydown="if(event.key==='Enter')avancar()">`; break;
+    case 'dias': corpo = `<div class="chips">${NOMES_DIAS.map((d) => `<button type="button" class="chip ${A.dias.includes(d) ? 'on' : ''}" data-d="${d}" onclick="this.classList.toggle('on')">${DIAS[d]}</button>`).join('')}</div>
+      <p class="nota"><button type="button" class="link" onclick="document.querySelectorAll('[data-d]').forEach(b=>b.classList.toggle('on',+b.dataset.d>=1&&+b.dataset.d<=5))">Segunda a sexta</button> · <button type="button" class="link" onclick="document.querySelectorAll('[data-d]').forEach(b=>b.classList.toggle('on',+b.dataset.d>=1))">Segunda a sábado</button></p>`; break;
+    case 'hora': corpo = `<div class="tabs" style="margin-bottom:16px"><button type="button" class="chip ${A.igual ? 'on' : ''}" onclick="lerHoras();A.igual=true;desenharPasso()">Mesmo horário em todos os dias</button><button type="button" class="chip ${A.igual ? '' : 'on'}" onclick="lerHoras();A.igual=false;desenharPasso()">Um horário para cada dia</button></div>
+      ${A.igual ? `<p class="nota" style="margin-top:0">Vale para: ${A.dias.map((d) => DIAS[d]).join(', ')}</p>${parHoras('t', A.horaTodos)}<div class="chips">${['08:00 às 17:00', '09:00 às 18:00', '10:00 às 20:00', '14:00 às 22:00'].map((o) => `<button type="button" class="chip mini-chip" onclick="const [a,b]='${o}'.split(' às ');document.getElementById('ta').value=a;document.getElementById('tb').value=b">${o}</button>`).join('')}${micBtn('ouvirHoras(\'t\')')}</div>`
+        : A.dias.map((d, i) => `<div class="det" style="grid-template-columns:110px 1fr auto"><strong>${DIAS[d]}</strong>${parHoras('d' + d, A.horas[d] || A.horaTodos)}${i ? `<button type="button" class="link" onclick="copiarAnterior(${d},${A.dias[i - 1]})">igual ao anterior</button>` : '<span></span>'}</div>`).join('')}`; break;
+    case 'resumo': corpo = resumoHTML(); break;
+    case 'repetir': corpo = `<div class="chips"><button type="button" class="chip" onclick="concluirAssistente(false)">Sim, toda semana</button><button type="button" class="chip" onclick="concluirAssistente(true)">Só este mês</button></div>`; break;
+  }
+  document.getElementById('ass').innerHTML = `<p class="nota">Passo ${n} de ${ORDEM.length}</p><div class="prog"><div style="width:${Math.round(n / ORDEM.length * 100)}%"></div></div>
+    <h2 style="font-size:40px">${TITULOS[A.passo]}</h2><div class="painel">${corpo}<p id="voz" class="nota" role="status"></p></div>
+    <p style="margin-top:24px;display:flex;gap:8px;flex-wrap:wrap">${A.hist.length ? '<button class="btn ghost" onclick="voltarPasso()">Voltar</button>' : ''}${A.passo === 'repetir' ? '' : `<button class="btn gold" onclick="avancar()">${A.passo === 'resumo' ? 'Está tudo certo' : 'Continuar'}</button>`}</p><p id="msg" class="nota" role="alert"></p>
+    ${!temVoz && A.passo === 'nome' ? '<p class="nota">Seu navegador não tem reconhecimento de voz. Tudo bem: é só digitar ou tocar nas opções.</p>' : ''}`;
+  if (A.passo === 'nome' || A.passo === 'pix') document.getElementById('resp')?.focus();
+}
+const parHoras = (id, [a, b]) => `<div class="duas" style="gap:12px"><div><label>Das</label><input id="${id}a" value="${a}" inputmode="numeric" maxlength="5" style="margin:0"></div><div><label>Às</label><input id="${id}b" value="${b}" inputmode="numeric" maxlength="5" style="margin:0"></div></div>`;
+function alternarSug(s) { const i = A.servicos.findIndex((x) => x.nome === s); if (i >= 0) A.servicos.splice(i, 1); else addServicos([s]); salvarA(); desenharPasso(); }
+function addDigitado() { const v = document.getElementById('resp').value; if (!v.trim()) return; addServicos(separarServicos(v)); desenharPasso(); }
+function lerDet() { A.servicos.forEach((s, i) => { const v = document.getElementById('v' + i); if (!v) return; s.valor = v.value.trim(); s.dur = +document.getElementById('d' + i).value; s.regras = document.getElementById('r' + i).value.trim(); }); salvarA(); }
+function copiarRegra() { lerDet(); A.servicos.forEach((s) => s.regras = A.servicos[0].regras); desenharPasso(); }
+function lerHoras() { if (A.passo !== 'hora') return; if (A.igual) { const a = document.getElementById('ta'), b = document.getElementById('tb'); if (a) A.horaTodos = [a.value, b.value]; }
+  else A.dias.forEach((d) => { const a = document.getElementById(`d${d}a`); if (a) A.horas[d] = [a.value, document.getElementById(`d${d}b`).value]; }); }
+function copiarAnterior(d, ant) { document.getElementById(`d${d}a`).value = document.getElementById(`d${ant}a`).value; document.getElementById(`d${d}b`).value = document.getElementById(`d${ant}b`).value; }
+function irPara(passo) { A.hist.push(A.passo); A.passo = passo; salvarA(); desenharPasso(); }
+function voltarPasso() { if (A.passo === 's_det') lerDet(); lerHoras(); A.passo = A.hist.pop(); salvarA(); desenharPasso(); }
+function avancar() {
+  const v = document.getElementById('resp')?.value.trim() ?? '';
+  const marcadas = [...document.querySelectorAll('#ass .painel .chip.on')].map((x) => x.textContent.trim());
+  switch (A.passo) {
+    case 'nome': if (!v) return msg('Escreva como quer ser chamado(a).'); A.nome = v; return irPara('s_lista');
+    case 's_lista': if (v) addServicos(separarServicos(v)); if (!A.servicos.length) return msg('Escolha ou escreva pelo menos um serviço.'); return irPara('s_det');
+    case 's_det': { lerDet(); for (const s of A.servicos) { const n = Number(String(s.valor).replace(/[^\d,.]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.'));
+        if (s.valor === '' || isNaN(n)) return msg(`Coloque o valor de "${s.nome}".`); s.valor = n; } salvarA(); return irPara('pag'); }
     case 'pag': if (!marcadas.length) return msg('Escolha pelo menos uma forma.'); A.pagamentos = marcadas; return irPara(marcadas.includes('Pix') ? 'pix' : 'dias');
     case 'pix': A.pix = v; return irPara('dias');
-    case 'dias': if (!marcadas.length) return msg('Escolha pelo menos um dia.'); A.dias = NOMES_DIAS.filter((d) => marcadas.includes(DIAS[d])); A.diaIdx = 0; return irPara('hora');
-    case 'hora': { const h = { a: document.getElementById('h1').value, b: document.getElementById('h2').value }; if (!normHora(h, 'a') || !normHora(h, 'b')) return;
-      if (h.a >= h.b) return msg('O horário final precisa ser depois do inicial.');
-      A.horas[A.dias[A.diaIdx]] = [h.a, h.b];
-      if (A.diaIdx < A.dias.length - 1) { A.hist.push([A.passo, A.diaIdx]); A.diaIdx++; salvarA(); return desenharPasso(); }
-      return irPara('resumo'); }
+    case 'dias': { const ds = [...document.querySelectorAll('[data-d].on')].map((b) => +b.dataset.d); if (!ds.length) return msg('Escolha pelo menos um dia.'); A.dias = NOMES_DIAS.filter((d) => ds.includes(d)); return irPara('hora'); }
+    case 'hora': { lerHoras(); const pares = A.igual ? A.dias.map((d) => [d, A.horaTodos]) : A.dias.map((d) => [d, A.horas[d] || A.horaTodos]);
+      const fim = {}; for (const [d, [a, b]] of pares) { const h = { a, b }; if (!normHora(h, 'a') || !normHora(h, 'b')) return; if (h.a >= h.b) return msg(`${DIAS[d]}: o horário final precisa ser depois do inicial.`); fim[d] = [h.a, h.b]; }
+      A.horasFinais = fim; return irPara('resumo'); }
     case 'resumo': return irPara('repetir');
-    case 'repetir': return concluirAssistente(escolha === 'Só este mês');
   }
 }
 function resumoHTML() {
-  return `<section style="margin:0"><h2>Você <span><button class="link" onclick="editarDe('nome')">mudar</button></span></h2><p>${esc(A.nome)}</p></section>
-  <section><h2>Serviços <span><button class="link" onclick="A.servicos=[];editarDe('s_nome')">refazer</button></span></h2>${A.servicos.map((s) => linha(`<strong>${esc(s.nome)}</strong><span class="d">${s.dur} min · ${brl(s.valor)}${s.regras ? ' · ' + esc(s.regras) : ''}</span>`, '')).join('')}</section>
-  <section><h2>Pagamento <span><button class="link" onclick="editarDe('pag')">mudar</button></span></h2><p>${esc(A.pagamentos.join(', '))}${A.pix ? ' · Pix: ' + esc(A.pix) : ''}</p></section>
-  <section style="margin-bottom:16px"><h2>Horários <span><button class="link" onclick="editarDe('dias')">mudar</button></span></h2>${A.dias.map((d) => linha(`<strong>${DIAS[d]}</strong>`, `<span>${A.horas[d][0]} às ${A.horas[d][1]}</span>`)).join('')}</section>`;
+  return `<section style="margin:0"><h2>Você <span><button class="link" onclick="irPara('nome')">mudar</button></span></h2><p>${esc(A.nome)}</p></section>
+  <section><h2>Serviços <span><button class="link" onclick="irPara('s_lista')">mudar</button></span></h2>${A.servicos.map((s) => linha(`<strong>${esc(s.nome)}</strong><span class="d">${s.dur} min · ${brl(s.valor)}${s.regras ? ' · ' + esc(s.regras) : ''}</span>`, '')).join('')}</section>
+  <section><h2>Pagamento <span><button class="link" onclick="irPara('pag')">mudar</button></span></h2><p>${esc(A.pagamentos.join(', '))}${A.pix ? ' · Pix: ' + esc(A.pix) : ''}</p></section>
+  <section style="margin-bottom:16px"><h2>Horários <span><button class="link" onclick="irPara('dias')">mudar</button></span></h2>${A.dias.map((d) => linha(`<strong>${DIAS[d]}</strong>`, `<span>${A.horasFinais[d][0]} às ${A.horasFinais[d][1]}</span>`)).join('')}</section>`;
 }
-function editarDe(passo) { irPara(passo); }
 async function concluirAssistente(soEsteMes) {
   msg('Salvando...');
   const { data: { user } } = await db.auth.getUser();
   const r1 = await db.from('perfis').update({ nome: A.nome, chave_pix: A.pix || cachePerfil?.chave_pix || null, formas_pagamento: A.pagamentos.join(', '), assistente_ok: true }).eq('id', user.id);
-  if (r1.error) return msg(r1.error.message.includes('column') || r1.error.message.includes('permission') ? 'Falta rodar o arquivo 05-assistente.sql no Supabase.' : r1.error.message);
-  if (A.servicos.length) { const r = await db.from('servicos').insert(A.servicos.map((s) => ({ nome: s.nome, valor: s.valor, duracao_min: s.dur, regras: s.regras || null, ativo: true }))); if (r.error) return msg(r.error.message); }
+  if (r1.error) return msg(/column|permission/.test(r1.error.message) ? 'Falta rodar o arquivo 05-assistente.sql no Supabase.' : r1.error.message);
+  const { data: existentes } = await db.from('servicos').select('nome');
+  const novos = A.servicos.filter((s) => !existentes?.some((e) => norm(e.nome) === norm(s.nome)));
+  if (novos.length) { const r = await db.from('servicos').insert(novos.map((s) => ({ nome: s.nome, valor: s.valor, duracao_min: s.dur, regras: s.regras || null, ativo: true }))); if (r.error) return msg(r.error.message); }
   let r = await db.from('horarios_semanais').delete().eq('dono', user.id); if (r.error) return msg(r.error.message);
-  r = await db.from('horarios_semanais').insert(A.dias.map((d) => ({ dia_semana: d, inicio: A.horas[d][0], fim: A.horas[d][1] }))); if (r.error) return msg(r.error.message);
+  r = await db.from('horarios_semanais').insert(A.dias.map((d) => ({ dia_semana: d, inicio: A.horasFinais[d][0], fim: A.horasFinais[d][1] }))); if (r.error) return msg(r.error.message);
   if (soEsteMes) { const x = new Date(hojeSP().slice(0, 8) + '01T12:00:00Z'); x.setUTCMonth(x.getUTCMonth() + 1); const ini = x.toISOString().slice(0, 10);
     await db.from('bloqueios').insert({ inicio: ts(ini, '00:00'), fim: ts(addDias(ini, 3650), '00:00'), motivo: 'Horários valem só até o fim do mês (assistente). Desbloqueie quando quiser.' }); }
   localStorage.removeItem('assistente'); localStorage.removeItem('pulouAssistente'); cachePerfil = null;
   aviso('Tudo pronto! Sua agenda está configurada.'); location.hash = '#/hoje';
 }
-function pularAssistente() { localStorage.pulouAssistente = '1'; location.hash = '#/hoje'; }
-function ouvir() {
-  const r = new Reconhecedor(); r.lang = 'pt-BR'; r.interimResults = false; const v = document.getElementById('voz'), b = document.getElementById('mic');
-  v.textContent = 'Ouvindo... pode falar.'; b.classList.add('on');
-  r.onresult = (e) => { const t = e.results[0][0].transcript; v.textContent = `Entendi: "${t}"`; const p = PASSOS[A.passo]();
-    const achou = p.opcoes?.find((o) => norm(t).includes(norm(o).replace(/^r\$ /, '').replace(/ min$/, '')));
-    if (p.tipo === 'escolha' || p.tipo === 'varias') { if (p.tipo === 'escolha') { const o = p.opcoes.find((o) => norm(t).startsWith(norm(o).split(',')[0])); return o ? avancar(o) : (v.textContent += ' — não entendi, toque numa opção.'); }
-      return p.opcoes.forEach((o, i) => { if (norm(t).includes(norm(o).slice(0, 4))) document.querySelectorAll('#ass .chip')[i].classList.add('on'); }); }
-    if (p.tipo === 'horas') { const hs = t.match(/\d{1,2}(:\d{2})?/g); if (hs?.length >= 2) { document.getElementById('h1').value = hs[0]; document.getElementById('h2').value = hs[1]; } return; }
-    const campo = document.getElementById('resp'); if (!campo) return;
-    campo.value = ['s_valor', 's_dur'].includes(A.passo) ? (t.match(/\d+([.,]\d+)?/)?.[0] || (achou ? achou.replace(/^R\$ /, '').replace(/ min$/, '') : t)) : (achou || t.charAt(0).toUpperCase() + t.slice(1)); };
-  r.onerror = (e) => { v.textContent = e.error === 'not-allowed' ? 'O navegador não deixou usar o microfone. Pode digitar.' : 'Não consegui ouvir. Tente de novo ou digite.'; };
-  r.onend = () => b.classList.remove('on');
-  r.start();
+function pularAssistente() { pararVoz(); localStorage.pulouAssistente = '1'; location.hash = '#/hoje'; }
+
+// --- Voz ---
+function pararVoz() { if (rec) { rec.onend = null; try { rec.stop(); } catch {} rec = null; document.getElementById('mic')?.classList.remove('on'); } }
+function iniciarVoz(continuo, aoOuvir) {
+  if (rec) { pararVoz(); const v = document.getElementById('voz'); if (v) v.textContent = 'Microfone desligado.'; return; }
+  rec = new Reconhecedor(); rec.lang = 'pt-BR'; rec.continuous = continuo; rec.interimResults = false;
+  const v = document.getElementById('voz'); v.textContent = continuo ? 'Ouvindo... fale os serviços. Toque em "Falar" de novo para parar.' : 'Ouvindo... pode falar.';
+  document.getElementById('mic').classList.add('on');
+  rec.onresult = (e) => aoOuvir(e.results[e.results.length - 1][0].transcript);
+  rec.onerror = (e) => { v.textContent = e.error === 'not-allowed' ? 'O navegador não deixou usar o microfone. Pode digitar.' : e.error === 'no-speech' ? 'Não ouvi nada. Toque em Falar e tente de novo.' : 'Não consegui ouvir. Tente de novo ou digite.'; };
+  rec.onend = () => { rec = null; document.getElementById('mic')?.classList.remove('on'); };
+  rec.start();
 }
+function ouvir() { iniciarVoz(false, (t) => { document.getElementById('resp').value = capital(t.trim()); document.getElementById('voz').textContent = `Entendi: "${t}". Toque em Continuar.`; }); }
+function ouvirLista() { iniciarVoz(true, (t) => { const novos = separarServicos(t); addServicos(novos); const st = rec; desenharLista(); document.getElementById('voz').textContent = `Adicionei: ${novos.join(', ')}. Pode continuar falando.`; }); }
+function desenharLista() { // redesenha sem desligar o microfone
+  const r = rec; rec = null; desenharPasso(); rec = r; if (rec) { document.getElementById('mic').classList.add('on'); rec.onend = () => { rec = null; document.getElementById('mic')?.classList.remove('on'); }; } }
+function ouvirHoras(id) { iniciarVoz(false, (t) => { const hs = t.replace(/(\d+)\s*h(oras?)?/gi, '$1:00').match(/\d{1,2}(:\d{2})?/g);
+  if (hs?.length >= 2) { let [a, b] = hs.map((x) => x.includes(':') ? x : x + ':00'); if (+b.split(':')[0] < +a.split(':')[0] && +b.split(':')[0] < 12) b = (+b.split(':')[0] + 12) + ':' + b.split(':')[1];
+    document.getElementById(id + 'a').value = a; document.getElementById(id + 'b').value = b; document.getElementById('voz').textContent = `Entendi: das ${a} às ${b}.`; }
+  else document.getElementById('voz').textContent = `Ouvi "${t}", mas não achei os horários. Diga, por exemplo, "das 9 às 17".`; }); }
 
 // Admin real
 telas.admin = () => `<div class="cx" style="max-width:760px">${topo('Somente o dono do sistema', 'Administrador')}<section id="admin" style="margin-top:32px"><p class="nota">Carregando...</p></section><p class="nota">Este painel não mostra clientes nem anotações de ninguém.</p></div>`;
