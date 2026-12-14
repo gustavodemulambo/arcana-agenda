@@ -6,12 +6,13 @@ Faça na ordem. Nada aqui custa dinheiro: o modo de teste (sandbox) não cobra d
 No Supabase, abra **SQL Editor**, cole o arquivo `11-cobranca.sql` e clique em **Run**.
 
 ## 2. Guardar os segredos
-No Supabase: **Edge Functions → Secrets** (ou "Manage secrets"). Adicione 3 itens:
+No Supabase: **Edge Functions → Secrets** (ou "Manage secrets"). Adicione 4 itens:
 
 | Nome | Valor |
 |---|---|
 | `ASAAS_API_KEY` | a chave de API que você gerou no sandbox do Asaas |
 | `ASAAS_URL` | `https://api-sandbox.asaas.com/v3` |
+| `ARCANA_SECRET_KEY` | a chave secreta do Supabase: **Project Settings → API Keys → Secret keys** (começa com `sb_secret_`). Nunca coloque no site. |
 | `ASAAS_WEBHOOK_TOKEN` | uma senha longa inventada por você (ex.: 30 letras e números misturados). Anote, vai usar no passo 4. |
 
 ## 3. Criar as duas funções

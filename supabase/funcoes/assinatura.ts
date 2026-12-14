@@ -19,11 +19,12 @@ async function asaas(caminho: string, metodo = 'GET', corpo?: unknown) {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return resp('ok');
   try {
-    const adm = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+    const adm = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('ARCANA_SECRET_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const { data: { user } } = await adm.auth.getUser((req.headers.get('Authorization') ?? '').replace('Bearer ', ''));
     if (!user) return resp({ erro: 'Entre na sua conta de novo.' }, 401);
     const { acao, plano, cpf, nome } = await req.json();
     const { data: p } = await adm.from('perfis').select('*').eq('id', user.id).single();
+    if (!p) return resp({ erro: 'Não consegui ler seu perfil no servidor. Confira o segredo ARCANA_SECRET_KEY no Supabase.' }, 500);
     if (p.cortesia) return resp({ erro: 'Sua conta é cortesia: não precisa pagar.' }, 400);
 
     if (acao === 'cancelar') {

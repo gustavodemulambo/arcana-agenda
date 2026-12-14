@@ -7,7 +7,7 @@ Deno.serve(async (req) => {
   if (req.headers.get('asaas-access-token') !== Deno.env.get('ASAAS_WEBHOOK_TOKEN')) return new Response('negado', { status: 401 });
   const { event, payment } = await req.json().catch(() => ({}));
   if (!payment?.subscription) return new Response('ok');
-  const adm = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const adm = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('ARCANA_SECRET_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const { data: p } = await adm.from('perfis').select('id, plano, plano_pendente, cortesia').eq('asaas_assinatura', payment.subscription).maybeSingle();
   if (!p) return new Response('ok');
   if (event === 'PAYMENT_CONFIRMED' || event === 'PAYMENT_RECEIVED') {
