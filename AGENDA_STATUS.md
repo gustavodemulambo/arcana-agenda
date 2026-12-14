@@ -25,4 +25,4 @@ Legenda: ✅ funcionando e aprovado pelo fundador · 🧪 só no sandbox/prévia
 | WhatsApp API oficial | ⏳ futuro | |
 | Cobrança dos atendimentos (gateway) | ⏳ futuro | provedor autorizado |
 
-Oficial = https://arcana-agenda.pages.dev (v15). Prévia = https://visual.arcana-agenda.pages.dev.
+Oficial = https://arcana-agenda.pages.dev (v42). Prévia = https://visual.arcana-agenda.pages.dev.
