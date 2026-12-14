@@ -1,4 +1,4 @@
-const VERSAO = 24;
+const VERSAO = 25;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -768,10 +768,12 @@ async function alternarPago(id, pago) { const { error } = await db.from('atendim
 
 telas.plano = () => { const atual = cachePerfil?.plano || 'A';
   return casca('config', topo('Valores mensais', 'Seu <i>plano</i>') + `<div class="planos">${Object.entries(PLANOS).map(([k, p]) => `<div class="plano ${k === atual ? 'atual' : ''}"><h3>${p.nome}</h3><p class="preco">${brl(p.preco)}<small>/mês</small></p>
-    <ul>${p.recursos.map((r) => `<li>${r}</li>`).join('')}</ul>${k === atual ? '<span class="st ok">' + ic('check') + 'Seu plano atual</span>' : ''}</div>`).join('')}</div>
+    <ul>${p.recursos.map((r) => `<li>${r}</li>`).join('')}</ul>${k === atual ? '<span class="st ok">' + ic('check') + 'Seu plano atual</span>' : ''}
+    ${db && !cachePerfil?.cortesia && 'asaas_assinatura' in (cachePerfil || {}) && !(k === atual && cachePerfil.assinatura_status === 'ativa') ? `<button class="btn ${k === atual ? 'gold' : 'ghost'} w100" style="margin-top:12px" onclick="assinar('${k}')">${k === atual ? 'Pagar este plano' : 'Assinar ' + p.nome}</button>` : ''}</div>`).join('')}</div>
+    ${statusAssinatura()}
     ${cachePerfil?.cortesia ? `<div class="aviso">${ic('spark')} Sua conta é cortesia: você não paga mensalidade.</div>` : ''}
     ${cachePerfil && 'indicado_por' in cachePerfil && !cachePerfil.indicado_por ? `<form class="painel" style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap;align-items:end" onsubmit="return informarCodigo(event)"><div style="flex:1;min-width:200px"><label>Alguém te indicou? Digite o código</label><input name="codigo" autocapitalize="characters" style="margin:0" required></div><button class="btn ghost">Confirmar</button><p id="msg" class="nota" role="alert" style="width:100%;margin:0"></p></form>` : ''}
-    <p class="nota">Por enquanto não há cobrança automática. Para mudar de plano, fale com o suporte e a liberação é feita manualmente.</p>`); };
+    <p class="nota" ${cachePerfil && 'asaas_assinatura' in cachePerfil ? 'hidden' : ''}>Por enquanto não há cobrança automática. Para mudar de plano, fale com o suporte e a liberação é feita manualmente.</p>`); };
 
 
 // ---------- Etapa 9: LINK DE AGENDAMENTO (opcional) ----------
@@ -882,7 +884,7 @@ function adminIndicacoes() {
   const [y, m] = admin.mes.split('-'), tot = admin.ind.reduce((t, i) => t + comissao(i).valor, 0);
   return `<form class="painel ind-form" onsubmit="return salvarIndicador(event)"><div><label>Nome do influenciador</label><input name="nome" required placeholder="Ex.: Thaline do Axé"></div>
     <div><label>Código</label><input name="codigo" required placeholder="Ex.: THALINE" autocapitalize="characters" maxlength="20"></div>
-    <div><label>Chave Pix</label><input name="pix" placeholder="Para pagar a comissão"></div><div><label>Comissão (%)</label><input name="percentual" value="20" inputmode="decimal"></div>
+    <div><label>Chave Pix</label><input name="pix" placeholder="Para pagar a comissão"></div><div><label>Comissão (%)</label><input name="percentual" value="20" inputmode="decimal"></div><div><label>Carteira Asaas (walletId)</label><input name="wallet" placeholder="Para a divisão automática"></div>
     <button class="btn gold">${ic('plus')}Adicionar</button><p id="msg" class="nota" role="alert" style="grid-column:1/-1;margin:0"></p></form>
     <div class="topo" style="margin-top:24px"><div><small>Comissões de</small><h2 style="margin:0">${MESES[m - 1][0].toUpperCase() + MESES[m - 1].slice(1)} ${y}</h2></div>
     <div class="tabs"><button class="chip" onclick="mesAdmin(-1)" aria-label="Mês anterior">‹</button><button class="chip" onclick="mesAdmin(1)" aria-label="Próximo mês">›</button></div></div>
@@ -890,6 +892,7 @@ function adminIndicacoes() {
     ${admin.ind.length ? admin.ind.map((i) => { const c = comissao(i), pago = admin.pagos.find((p) => p.indicador === i.id && p.mes === admin.mes);
       return linha(`<strong>${esc(i.nome)} · <span style="letter-spacing:.06em">${esc(i.codigo)}</span>${i.ativo ? '' : ' <span class="st warn">pausado</span>'}</strong>
         <span class="d">${c.total} indicado${c.total === 1 ? '' : 's'} · ${c.pagantes} pagando · ${String(i.percentual).replace('.', ',')}% de ${brl(c.base)} = <b>${brl(c.valor)}</b>${i.pix ? ' · Pix: ' + esc(i.pix) : ''}</span>
+        <span class="d">${'wallet_id' in i ? (i.wallet_id ? `Divisão automática ligada ${ic('check', 'style="width:12px;height:12px"')}` : `Sem carteira Asaas: comissão manual. <button class="link" onclick="mudarCarteira('${i.id}')">Colocar carteira</button>`) : ''}</span>
         <span class="d" style="word-break:break-all">${esc(linkIndicacao(i.codigo))}</span>`,
         `<div class="tabs"><button class="mini" onclick="copiarTexto('${esc(linkIndicacao(i.codigo))}')">Copiar link</button>
         ${pago ? `<button class="mini" onclick="desmarcarPago('${i.id}')" title="Desfazer"><span class="st ok">${ic('check')}Pago ${brl(pago.valor)} em ${new Date(pago.pago_em).toLocaleDateString('pt-BR')}</span></button>` : c.valor ? `<button class="mini" onclick="marcarComissao('${i.id}',${c.valor})">${ic('check')}Marcar como pago</button>` : ''}
@@ -903,9 +906,11 @@ function mesAdmin(n) { const x = new Date(admin.mes + '-01T12:00:00Z'); x.setUTC
 async function salvarIndicador(e) { e.preventDefault(); const d = dados(e);
   const codigo = d.codigo.trim().toUpperCase().normalize('NFD').replace(/[^A-Z0-9]/g, ''); if (codigo.length < 3) return msg('O código precisa ter pelo menos 3 letras ou números, sem espaço.'), false;
   const percentual = Number(String(d.percentual).replace(',', '.')); if (isNaN(percentual) || percentual < 0 || percentual > 100) return msg('Comissão inválida. Use um número de 0 a 100.'), false;
-  const { error } = await db.from('indicadores').insert({ nome: d.nome.trim(), codigo, pix: d.pix.trim() || null, percentual });
+  const { error } = await db.from('indicadores').insert({ nome: d.nome.trim(), codigo, pix: d.pix.trim() || null, percentual, ...(d.wallet?.trim() ? { wallet_id: d.wallet.trim() } : {}) });
   if (error) return msg(error.code === '23505' ? 'Esse código já existe. Escolha outro.' : error.message), false;
   aviso(`${d.nome.trim()} adicionado ✓`); carregarAdmin(); return false; }
+async function mudarCarteira(id) { const w = await pedirTexto('Cole o walletId da conta Asaas do influenciador:', false); if (!w?.trim()) return;
+  const { error } = await db.from('indicadores').update({ wallet_id: w.trim() }).eq('id', id); if (error) return aviso(error.message); aviso('Carteira salva ✓ A divisão vale para as próximas assinaturas.'); carregarAdmin(); }
 async function pausarIndicador(id, ativo) { const { error } = await db.from('indicadores').update({ ativo }).eq('id', id); if (error) return aviso(error.message); carregarAdmin(); }
 async function marcarComissao(id, valor) { if (!(await confirmar(`Confirmar que você já pagou ${brl(valor)} no Pix?`))) return;
   const { error } = await db.from('comissoes_pagas').insert({ indicador: id, mes: admin.mes, valor }); if (error) return aviso(error.message); aviso('Comissão marcada como paga ✓'); carregarAdmin(); }
@@ -913,6 +918,25 @@ async function desmarcarPago(id) { if (!(await confirmar('Desfazer a marcação 
   const { error } = await db.from('comissoes_pagas').delete().eq('indicador', id).eq('mes', admin.mes); if (error) return aviso(error.message); carregarAdmin(); }
 async function mudarCortesia(id, v) { const { error } = await db.rpc('admin_cortesia', { p_id: id, p_valor: v }); if (error) return aviso(error.message); aviso(v ? 'Conta marcada como cortesia ✓' : 'Cortesia removida ✓'); cachePerfil = null; carregarAdmin(); }
 async function mudarPlano(id, p) { const { error } = await db.rpc('admin_mudar_plano', { p_id: id, p_plano: p }); if (error) return aviso(error.message); aviso(`Plano alterado para ${PLANOS[p].nome} ✓`); cachePerfil = null; carregarAdmin(); }
+// ---------- Cobrança automática (Asaas) ----------
+function statusAssinatura() { const p = cachePerfil; if (!p || !('asaas_assinatura' in p) || p.cortesia) return '';
+  const st = { aguardando: ['warn', 'Aguardando o primeiro pagamento'], ativa: ['ok', 'Assinatura ativa: cobrança todo mês'], atrasada: ['warn', 'Pagamento atrasado: o plano voltou para Semente até pagar'], cancelada: ['warn', 'Assinatura cancelada'] }[p.assinatura_status];
+  return `<div class="painel" style="margin-top:24px">${st ? `<span class="st ${st[0]}">${st[1]}</span>` : '<span class="d">Escolha um plano acima. Você paga por Pix, boleto ou cartão, e a cobrança se repete todo mês.</span>'}
+    ${p.asaas_assinatura ? `<p style="margin-top:12px"><button class="mini" style="color:var(--muted);border-color:var(--line)" onclick="cancelarAssinatura()">Cancelar assinatura</button></p>` : ''}</div>`; }
+async function assinar(plano) { const p = cachePerfil; let cpf = '';
+  if (!p.asaas_cliente) { cpf = await pedirTexto(`Para emitir a cobrança do plano ${PLANOS[plano].nome} (${brl(PLANOS[plano].preco)}/mês), digite seu CPF ou CNPJ:`); if (cpf === null) return; }
+  else if (!(await confirmar(`Assinar o plano ${PLANOS[plano].nome} por ${brl(PLANOS[plano].preco)} por mês?`))) return;
+  aviso('Gerando a cobrança...'); const { data, error } = await db.functions.invoke('assinatura', { body: { acao: 'assinar', plano, cpf, nome: p.nome } });
+  const erro = data?.erro || (error && (await error.context?.json?.().catch(() => null))?.erro) || error?.message; if (erro) return aviso(erro);
+  cachePerfil = null; await perfil(); abrir();
+  if (data.link) { const a = document.createElement('div'); a.className = 'modal-fundo'; a.innerHTML = `<div class="painel modal"><p>Cobrança criada! Clique para pagar por Pix, boleto ou cartão. Assim que o pagamento for confirmado, seu plano muda sozinho.</p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn ghost" onclick="this.closest('.modal-fundo').remove()">Depois</button><a class="btn gold" target="_blank" rel="noopener" href="${esc(data.link)}" onclick="this.closest('.modal-fundo').remove()">Pagar agora</a></div></div>`; document.body.appendChild(a); } }
+async function cancelarAssinatura() { if (!(await confirmar('Cancelar a assinatura? Seu plano volta para Semente agora.'))) return;
+  const { data, error } = await db.functions.invoke('assinatura', { body: { acao: 'cancelar' } }); if (data?.erro || error) return aviso(data?.erro || error.message);
+  aviso('Assinatura cancelada'); cachePerfil = null; await perfil(); abrir(); }
+function pedirTexto(t, num = true) { return new Promise((ok) => { const m = document.createElement('div'); m.className = 'modal-fundo';
+  m.innerHTML = `<form class="painel modal"><p>${esc(t)}</p><input name="v" required ${num ? 'inputmode="numeric"' : ''} autocomplete="off"><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button type="button" class="btn ghost">Voltar</button><button class="btn gold">Continuar</button></div></form>`;
+  m.querySelector('.ghost').onclick = () => { m.remove(); ok(null); }; m.querySelector('form').onsubmit = (e) => { e.preventDefault(); const v = e.target.v.value; m.remove(); ok(v); };
+  document.body.appendChild(m); m.querySelector('input').focus(); }); }
 // Usuário: aplica o código de indicação guardado (link ou cadastro) uma única vez
 async function aplicarIndicacao() {
   const p = cachePerfil; if (!localStorage.ref || !p || !('indicado_por' in p)) return; const cod = localStorage.ref; localStorage.removeItem('ref');
