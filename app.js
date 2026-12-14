@@ -1,4 +1,4 @@
-const VERSAO = 31;
+const VERSAO = 32;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -20,16 +20,18 @@ const menu = [
   ['hoje', 'sun', 'Hoje'], ['agenda', 'cal', 'Agenda'], ['clientes', 'users', 'Clientes'],
   ['servicos', 'spark', 'Serviços'], ['mensagens', 'msg', 'Mensagens'], ['financeiro', 'wallet', 'Financeiro'], ['mapa', 'astro', 'Mapa astral'], ['diario', 'book', 'Diário de tiragens'], ['calendario', 'moon', 'Calendário lunar'], ['relatorios', 'chart', 'Relatórios'],
 ];
+// Menu separado por assunto
+const GRUPOS = [['Dia a dia', ['hoje', 'agenda', 'clientes']], ['Gestão', ['servicos', 'mensagens', 'financeiro', 'relatorios']], ['Espiritual', ['mapa', 'diario', 'calendario']]];
 const tema = () => { document.body.classList.toggle('claro'); localStorage.tema = document.body.classList.contains('claro') ? 'claro' : 'escuro'; };
 if (localStorage.tema === 'claro') document.body.classList.add('claro');
 
 function casca(atual, conteudo) {
-  const itens = menu.map(([r, i, t]) => `<a class="nav ${r === atual ? 'on' : ''}" href="#/${r}">${ic(i)}${t}</a>`).join('');
+  const itens = GRUPOS.map(([g, rs]) => `<small class="nav-grupo">${g}</small>` + rs.map((r) => menu.find((m) => m[0] === r)).map(([r, i, t]) => `<a class="nav ${r === atual ? 'on' : ''}" href="#/${r}">${ic(i)}${t}</a>`).join('')).join('');
   return `<div class="shell"><aside class="side" aria-label="Menu"><div class="logo"><svg class="estrela" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>Arcana <i>Agenda</i></div>${itens}
   <div class="fim">${luaHoje()}<button class="nav" onclick="tema()">${ic('moon')}Tema claro / escuro</button>
   <a class="nav ${atual === 'config' ? 'on' : ''}" href="#/config">${ic('cog')}Configurações</a>
   <button class="nav" onclick="sair()">${ic('send')}Sair</button><small class="nota" style="padding:0 12px">Versão ${VERSAO}</small></div></aside>
-  <main>${conteudo}</main></div>
+  <main>${conteudo}</main><aside class="painel-dir" id="painel-dir" aria-label="Painel do dia"></aside></div>
   <nav class="barra" aria-label="Menu"><a class="${atual === 'hoje' ? 'on' : ''}" href="#/hoje">${ic('sun')}Hoje</a>
   <a class="${atual === 'agenda' ? 'on' : ''}" href="#/agenda">${ic('cal')}Agenda</a>
   <a class="mais" href="#/agenda" aria-label="Marcar atendimento">${ic('plus', 'style="width:26px;height:26px"')}</a>
@@ -126,7 +128,7 @@ const telas = {
     ${linha('<strong>Excluir conta</strong><span class="d">Apaga todos os dados para sempre</span>', '<button class="mini" style="color:#E57373;border-color:#E57373" onclick="excluirConta()">Excluir</button>')}</section>
     <p class="nota"><a class="link" href="#/termos">Termos de Uso</a> · <a class="link" href="#/privacidade">Política de Privacidade</a>${cachePerfil?.admin ? ' · <a class="link" href="#/admin">Administrador</a>' : ''}</p><p class="nota">Arcana Agenda · versão ${VERSAO}</p>`),
 
-  mais: () => casca('mais', topo('', 'Mais') + `<section style="margin-top:24px">${[['servicos', 'Serviços'], ['mensagens', 'Mensagens'], ['financeiro', 'Financeiro'], ['mapa', 'Mapa astral'], ['diario', 'Diário de tiragens'], ['calendario', 'Calendário lunar'], ['relatorios', 'Relatórios'], ['config', 'Configurações']].map(([r, t]) => linha(`<a href="#/${r}"><strong>${t}</strong></a>`, '')).join('')}
+  mais: () => casca('mais', topo('', 'Mais') + `<section style="margin-top:24px">${[...GRUPOS.slice(1), ['Conta', ['config']]].map(([g, rs]) => `<h2 style="margin-top:24px">${g}</h2>` + rs.map((r) => linha(`<a href="#/${r}"><strong>${(menu.find((m) => m[0] === r) || [0, 0, 'Configurações'])[2]}</strong></a>`, '')).join('')).join('')}
     ${linha('<strong>Tema claro / escuro</strong>', '<button class="mini" onclick="tema()">Trocar</button>')}</section>`),
 
   admin: () => `<div class="cx" style="max-width:760px">${topo('Somente o dono do sistema', 'Administrador')}
@@ -993,7 +995,7 @@ async function abrir() {
     if (rota === 'hoje' && !localStorage.pulouAssistente) { const p = await perfil(); if (p.assistente_ok === false) { location.hash = '#/assistente'; return; } }
   }
   document.getElementById('app').innerHTML = telas[rota]();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); carregarPainelDir();
   if (rota === 'clientes') carregarClientes();
   if (rota === 'servicos') carregarServicos();
   if (rota === 'agenda') carregarAgenda();
