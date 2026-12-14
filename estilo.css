@@ -223,3 +223,4 @@ main>*:nth-child(2),#hoje-corpo>*:nth-child(2){animation-delay:.06s}#hoje-corpo>
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:860px){.shell::before,.shell::after,.topo::before{display:none}.lua-hoje{display:none}}
+@media(max-width:860px){.stat .num{font-size:28px}.hora{font-size:20px}}
