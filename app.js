@@ -194,7 +194,7 @@ function formServico(id) {
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="ativo" ${s.ativo ? 'checked' : ''} style="width:auto;margin:0">Serviço ativo</label><br>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold">Salvar</button><button type="button" class="btn ghost" onclick="document.getElementById('form-serv').innerHTML=''">Cancelar</button>
     ${id ? `<button type="button" class="btn ghost" style="color:#E57373" onclick="apagarServico('${id}')">Apagar</button>` : ''}</div></form>`;
-  document.querySelector('#form-serv input').focus();
+  const f = document.querySelector('#form-serv input'); f.focus(); f.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 async function salvarServico(e) { e.preventDefault(); const d = dados(e);
   const valor = Number(String(d.valor).replace(/\./g, '').replace(',', '.'));

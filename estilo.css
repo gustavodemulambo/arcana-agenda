@@ -37,7 +37,7 @@ section{margin-bottom:40px}section h2{font-size:32px;display:flex;justify-conten
  .shell{grid-template-columns:1fr}.side{display:none}main{padding:24px 16px 110px}h1{font-size:40px}
  .stats{grid-template-columns:1fr 1fr}.stat.dest{grid-column:span 2}.stat .num{font-size:34px}
  .duas{grid-template-columns:1fr;gap:0}.row{grid-template-columns:56px 1fr auto}.row .mini{grid-column:2/4;justify-self:start}
- .topo .gold{display:none}
+
  .barra{display:flex;position:fixed;bottom:0;left:0;right:0;justify-content:space-around;align-items:center;background:var(--surface);border-top:1px solid var(--line);padding:8px 4px 14px}
  .barra button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;color:var(--muted);padding:6px 10px}.barra .on{color:var(--accent)}
  .barra .mais{background:var(--gold);color:#1A1205;width:56px;height:56px;border-radius:50%;justify-content:center;margin-top:-28px;box-shadow:0 8px 24px #0008}
