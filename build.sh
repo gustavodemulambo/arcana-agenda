@@ -1,3 +1,3 @@
 #!/bin/sh
 # Usado pelo Cloudflare Pages: publica só os arquivos do site (nada da pasta supabase).
-rm -rf dist && mkdir -p dist && cp index.html app.js estilo.css config.js mapa.js astronomy.min.js _headers dist/
+rm -rf dist && mkdir -p dist && cp index.html app.js estilo.css config.js mapa.js diario.js astronomy.min.js _headers dist/

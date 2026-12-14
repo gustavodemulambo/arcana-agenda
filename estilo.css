@@ -328,3 +328,6 @@ body.claro .roda .r-meio{fill:rgba(255,250,235,.6)}body.claro .roda .r-astro{fil
 #mapa-outra[hidden]{display:none}
 .ind-form{display:grid;grid-template-columns:1.6fr 1fr 1.4fr .8fr auto;gap:12px;align-items:end;margin-top:16px}.ind-form input{margin:0}@media(max-width:860px){.ind-form{grid-template-columns:1fr 1fr}}
 @media(max-width:860px){#admin .row{grid-template-columns:1fr!important}}
+.diario-campos{display:grid;grid-template-columns:2fr 1.2fr 1fr;gap:12px}@media(max-width:860px){.diario-campos{grid-template-columns:1fr 1fr}.diario-campos>div:first-child{grid-column:1/-1}}
+.tiragem{margin-top:14px}.tiragem-cab{display:flex;justify-content:space-between;gap:12px;align-items:start}.tiragem-cab .d{display:block}
+.tiragem-perg{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:20px;color:var(--gold);margin:10px 0}.tiragem-cartas{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.tiragem-cartas .chip{cursor:default}
