@@ -86,3 +86,4 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);border-c
 .modal-fundo{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:40;padding:16px}.modal{max-width:440px;width:100%}
 .mini-chip{padding:6px 10px;font-size:14px}
 .breve{font-size:13px;color:var(--muted);border:1px dashed var(--line);border-radius:10px;padding:6px 10px;white-space:nowrap}
+.side{overflow-y:auto}

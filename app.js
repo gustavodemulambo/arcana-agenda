@@ -1,4 +1,4 @@
-const VERSAO = 9;
+const VERSAO = 10;
 // Arcana Agenda - etapa 2: visual e navegação (dados de exemplo, sem banco ainda)
 const ic = (n, s = '') => `<svg class="ic" ${s}><use href="#${n}"/></svg>`;
 const menu = [
@@ -106,7 +106,7 @@ const telas = {
     ${linha('<strong>Link de agendamento</strong><span class="d">Desligado</span>', '<span class="breve">Chega na etapa 9</span>')}
     ${linha('<strong>Exportar meus dados</strong><span class="d">Baixa um arquivo com tudo</span>', '<button class="mini" onclick="exportar()">Exportar</button>')}
     ${linha('<strong>Excluir conta</strong><span class="d">Apaga todos os dados para sempre</span>', '<button class="mini" style="color:#E57373;border-color:#E57373" onclick="excluirConta()">Excluir</button>')}</section>
-    <p class="nota"><a class="link" href="#/termos">Termos de Uso</a> · <a class="link" href="#/privacidade">Política de Privacidade</a> · <a class="link" href="#/admin">Administrador</a></p>`),
+    <p class="nota"><a class="link" href="#/termos">Termos de Uso</a> · <a class="link" href="#/privacidade">Política de Privacidade</a> · <a class="link" href="#/admin">Administrador</a></p><p class="nota">Arcana Agenda · versão ${VERSAO}</p>`),
 
   mais: () => casca('mais', topo('', 'Mais') + `<section style="margin-top:24px">${[['servicos', 'Serviços'], ['mensagens', 'Mensagens'], ['financeiro', 'Financeiro'], ['config', 'Configurações']].map(([r, t]) => linha(`<a href="#/${r}"><strong>${t}</strong></a>`, '')).join('')}
     ${linha('<strong>Tema claro / escuro</strong>', '<button class="mini" onclick="tema()">Trocar</button>')}</section>`),
