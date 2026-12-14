@@ -1,4 +1,4 @@
-const VERSAO = 35;
+const VERSAO = 36;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -169,7 +169,7 @@ const telas = {
 const cfg = window.ARCANA || {};
 const db = (window.supabase && cfg.SUPABASE_URL && !cfg.SUPABASE_URL.startsWith('COLE'))
   ? supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
-const PUBLICAS = ['entrar', 'criar', 'esqueci', 'novasenha', 'aceite', 'termos', 'privacidade', 'agendar'];
+const PUBLICAS = ['inicio', 'entrar', 'criar', 'esqueci', 'novasenha', 'aceite', 'termos', 'privacidade', 'agendar'];
 const msg = (t) => { const m = document.getElementById('msg'); if (m) m.textContent = t; };
 const dados = (e) => Object.fromEntries(new FormData(e.target));
 const erroPt = (e) => ({ 'Invalid login credentials': 'E-mail ou senha incorretos.', 'User already registered': 'Este e-mail já tem conta.', 'Email not confirmed': 'Confirme seu e-mail pelo link que enviamos.' }[e.message] || e.message);
@@ -985,9 +985,9 @@ const aceiteExemplo = telas.aceite;
 telas.aceite = () => aceiteExemplo().replace(/<div class="painel">[\s\S]*?<\/div><p class="nota">/, '<div class="painel" id="regras"><p class="nota">Carregando...</p></div><p class="nota">');
 
 async function abrir() {
-  const [r, extra] = (location.hash.replace('#/', '') || 'entrar').split('/');
+  const [r, extra] = (location.hash.replace('#/', '') || 'inicio').split('/');
   const rota = telas[r] ? r : 'entrar';
-  if (rota === 'criar' && extra) localStorage.ref = decodeURIComponent(extra).toUpperCase();
+  if ((rota === 'criar' || rota === 'inicio') && extra) localStorage.ref = decodeURIComponent(extra).toUpperCase();
   if (db && !PUBLICAS.includes(rota)) {
     const { data } = await db.auth.getSession();
     if (!data.session) { location.hash = '#/entrar'; return; }
