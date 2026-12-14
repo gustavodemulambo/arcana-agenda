@@ -23,8 +23,8 @@ Deno.serve(async (req) => {
     const { data: { user } } = await adm.auth.getUser((req.headers.get('Authorization') ?? '').replace('Bearer ', ''));
     if (!user) return resp({ erro: 'Entre na sua conta de novo.' }, 401);
     const { acao, plano, cpf, nome } = await req.json();
-    const { data: p } = await adm.from('perfis').select('*').eq('id', user.id).single();
-    if (!p) return resp({ erro: 'Não consegui ler seu perfil no servidor. Confira o segredo ARCANA_SECRET_KEY no Supabase.' }, 500);
+    const { data: p, error: erroPerfil } = await adm.from('perfis').select('*').eq('id', user.id).single();
+    if (!p) return resp({ erro: 'Não consegui ler seu perfil no servidor: ' + (erroPerfil?.message ?? 'perfil não encontrado') }, 500);
     if (p.cortesia) return resp({ erro: 'Sua conta é cortesia: não precisa pagar.' }, 400);
 
     if (acao === 'cancelar') {
