@@ -1,4 +1,13 @@
-const VERSAO = 16;
+const VERSAO = 17;
+// Fase da lua de hoje (cálculo aproximado, sem internet)
+function luaHoje() {
+  const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
+  const nomes = ['Lua nova', 'Lua crescente', 'Quarto crescente', 'Crescente gibosa', 'Lua cheia', 'Minguante gibosa', 'Quarto minguante', 'Lua minguante'];
+  const nome = nomes[Math.round(f * 8) % 8], ilum = Math.round((1 - Math.cos(2 * Math.PI * f)) / 2 * 100);
+  const r = 14, k = Math.cos(2 * Math.PI * f) * r, cresc = f < .5; // desenho da sombra
+  const d = `M16 2 A14 14 0 0 ${cresc ? 1 : 0} 16 30 A${Math.abs(k)} 14 0 0 ${(k > 0) === cresc ? 0 : 1} 16 2Z`;
+  return `<div class="lua-hoje" title="${nome}, ${ilum}% iluminada"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" class="lua-fundo"/><path d="${d}" class="lua-luz"/></svg><div><b>${nome}</b><span>${ilum}% iluminada</span></div></div>`;
+}
 // Planos (valores de teste: mude aqui quando quiser)
 const PLANOS = {
   A: { nome: 'Semente', preco: 29.90, limite: 50, recursos: ['Até 50 contatos', 'Agenda e serviços', 'Mensagens em um clique'], financeiro: false, link: false },
@@ -17,7 +26,7 @@ if (localStorage.tema === 'claro') document.body.classList.add('claro');
 function casca(atual, conteudo) {
   const itens = menu.map(([r, i, t]) => `<a class="nav ${r === atual ? 'on' : ''}" href="#/${r}">${ic(i)}${t}</a>`).join('');
   return `<div class="shell"><aside class="side" aria-label="Menu"><div class="logo"><svg class="estrela" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>Arcana <i>Agenda</i></div>${itens}
-  <div class="fim"><button class="nav" onclick="tema()">${ic('moon')}Tema claro / escuro</button>
+  <div class="fim">${luaHoje()}<button class="nav" onclick="tema()">${ic('moon')}Tema claro / escuro</button>
   <a class="nav ${atual === 'config' ? 'on' : ''}" href="#/config">${ic('cog')}Configurações</a>
   <button class="nav" onclick="sair()">${ic('send')}Sair</button><small class="nota" style="padding:0 12px">Versão ${VERSAO}</small></div></aside>
   <main>${conteudo}</main></div>
