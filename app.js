@@ -154,8 +154,8 @@ async function exportar() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(tudo, null, 2)], { type: 'application/json' }));
   a.download = 'arcana-meus-dados.json'; a.click(); }
 async function excluirConta() {
-  if (prompt('Isto apaga TODOS os seus dados para sempre. Digite EXCLUIR para confirmar:') !== 'EXCLUIR') return;
-  const { error } = await db.rpc('excluir_minha_conta'); if (error) return alert(error.message);
+  if (!(await confirmar('Isto apaga TODOS os seus dados para sempre. Digite EXCLUIR para confirmar.', 'EXCLUIR'))) return;
+  const { error } = await db.rpc('excluir_minha_conta'); if (error) return aviso(error.message);
   await db.auth.signOut(); location.hash = '#/entrar'; }
 
 telas.novasenha = () => publica(`<h2>Nova senha</h2><form onsubmit="return novaSenha(event)"><label>Nova senha (mínimo 8)</label><input name="senha" type="password" minlength="8" required><button class="btn gold w100">Salvar</button><p id="msg" class="nota" role="alert"></p></form>`);
@@ -198,14 +198,14 @@ function formServico(id) {
 }
 async function salvarServico(e) { e.preventDefault(); const d = dados(e);
   const valor = Number(String(d.valor).replace(/\./g, '').replace(',', '.'));
-  if (isNaN(valor) || valor < 0) return alert('Valor inválido. Use, por exemplo, 120,00'), false;
+  if (isNaN(valor) || valor < 0) return aviso('Valor inválido. Use, por exemplo, 120,00'), false;
   const reg = { nome: d.nome.trim(), valor, duracao_min: Number(d.duracao), regras: d.regras.trim() || null, ativo: !!d.ativo };
   const { error } = editServ ? await db.from('servicos').update(reg).eq('id', editServ) : await db.from('servicos').insert(reg);
-  if (error) return alert(error.message), false;
+  if (error) return aviso(error.message), false;
   document.getElementById('form-serv').innerHTML = ''; carregarServicos(); return false; }
 async function alternarServico(id, ativo) { await db.from('servicos').update({ ativo }).eq('id', id); carregarServicos(); }
-async function apagarServico(id) { if (!confirm('Apagar este serviço? Os atendimentos antigos continuam guardados.')) return;
-  const { error } = await db.from('servicos').delete().eq('id', id); if (error) return alert(error.message);
+async function apagarServico(id) { if (!(await confirmar('Apagar este serviço? Os atendimentos antigos continuam guardados.'))) return;
+  const { error } = await db.from('servicos').delete().eq('id', id); if (error) return aviso(error.message);
   document.getElementById('form-serv').innerHTML = ''; carregarServicos(); }
 
 // ---------- Etapa 4: CLIENTES ----------
@@ -238,7 +238,7 @@ async function abrirCliente(id) {
     <button class="btn ghost" onclick="salvarNotas('${c.id}')">Salvar anotações</button> <span id="notas-ok" class="nota"></span></section>`;
 }
 async function salvarNotas(id) { const t = document.getElementById('notas').value;
-  const { error } = await db.from('clientes').update({ anotacoes: t }).eq('id', id); if (error) return alert(error.message);
+  const { error } = await db.from('clientes').update({ anotacoes: t }).eq('id', id); if (error) return aviso(error.message);
   clientes.find((x) => x.id === id).anotacoes = t; document.getElementById('notas-ok').textContent = 'Salvo ✓'; }
 function formCliente(id) {
   const c = clientes.find((x) => x.id === id) || { nome: '', whatsapp: '' };
@@ -253,8 +253,8 @@ async function salvarCliente(e, id) { e.preventDefault(); const d = dados(e);
   const r = id ? await db.from('clientes').update(reg).eq('id', id).select().single() : await db.from('clientes').insert(reg).select().single();
   if (r.error) return msg(erroAmigavel(r.error)), false;
   carregarClientes(r.data.id); return false; }
-async function apagarCliente(id) { if (!confirm('Apagar este cliente e todo o histórico dele? Não dá para desfazer.')) return;
-  const { error } = await db.from('clientes').delete().eq('id', id); if (error) return alert(error.message);
+async function apagarCliente(id) { if (!(await confirmar('Apagar este cliente e todo o histórico dele? Não dá para desfazer.'))) return;
+  const { error } = await db.from('clientes').delete().eq('id', id); if (error) return aviso(error.message);
   clienteAberto = null; document.getElementById('ficha').innerHTML = ''; carregarClientes(); }
 
 
@@ -292,10 +292,10 @@ async function carregarHorarios() {
   const { data } = await db.from('horarios_semanais').select('*');
   document.getElementById('hor-lista').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => { const h = data.find((x) => x.dia_semana === d);
     return `<div class="row" style="grid-template-columns:150px 1fr 1fr"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--txt)"><input type="checkbox" name="at${d}" ${h ? 'checked' : ''} style="width:auto;margin:0">${DIAS[d]}</label>
-      <div><label>Das</label><input type="time" name="ini${d}" value="${h ? hm(h.inicio) : '09:00'}" style="margin:0"></div><div><label>Às</label><input type="time" name="fim${d}" value="${h ? hm(h.fim) : '18:00'}" style="margin:0"></div></div>`; }).join('');
+      <div><label>Das</label><input name="ini${d}" inputmode="numeric" maxlength="5" value="${h ? hm(h.inicio) : '09:00'}" style="margin:0"></div><div><label>Às</label><input name="fim${d}" inputmode="numeric" maxlength="5" value="${h ? hm(h.fim) : '18:00'}" style="margin:0"></div></div>`; }).join('');
 }
 async function salvarHorarios(e) { e.preventDefault(); const d = dados(e); const novos = [];
-  for (let i = 0; i < 7; i++) if (d['at' + i]) { if (d['ini' + i] >= d['fim' + i]) return msg(`${DIAS[i]}: o horário final precisa ser depois do inicial.`), false; novos.push({ dia_semana: i, inicio: d['ini' + i], fim: d['fim' + i] }); }
+  for (let i = 0; i < 7; i++) if (d['at' + i]) { if (!normHora(d, 'ini' + i) || !normHora(d, 'fim' + i)) return false; if (d['ini' + i] >= d['fim' + i]) return msg(`${DIAS[i]}: o horário final precisa ser depois do inicial.`), false; novos.push({ dia_semana: i, inicio: d['ini' + i], fim: d['fim' + i] }); }
   const { data: { user } } = await db.auth.getUser();
   let r = await db.from('horarios_semanais').delete().eq('dono', user.id); if (r.error) return msg(r.error.message), false;
   if (novos.length) { r = await db.from('horarios_semanais').insert(novos); if (r.error) return msg(r.error.message), false; }
@@ -366,22 +366,22 @@ function vistaDia() {
     <section><h2>Horários livres <span>${lv.length}</span></h2>${lv.length ? `<div class="chips">${lv.map((h) => `<button class="chip" onclick="formAtend('${d}','${h}')">${h}</button>`).join('')}</div>` : `<p class="nota">${horDoDia(d).length ? 'Nenhum horário livre.' : 'Você não atende neste dia da semana. Mude em <a class="link" href="#/horarios">Meus horários</a>.'}</p>`}</section>`;
 }
 function formAtend(d = ag.data, h = '') {
-  if (!ag.clientes.length) return alert('Cadastre um cliente primeiro, na tela Clientes.');
-  if (!ag.servicos.length) return alert('Cadastre um serviço ativo primeiro, na tela Serviços.');
+  if (!ag.clientes.length) return aviso('Cadastre um cliente primeiro, na tela Clientes.');
+  if (!ag.servicos.length) return aviso('Cadastre um serviço ativo primeiro, na tela Serviços.');
   document.getElementById('form-at').innerHTML = `<form class="painel" style="margin-top:24px" onsubmit="return salvarAtend(event)"><h2 style="font-size:28px;margin-bottom:16px">Marcar atendimento</h2>
     <div class="duas" style="gap:16px"><div><label>Cliente</label><select name="cliente" required>${ag.clientes.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></div>
     <div><label>Serviço</label><select name="servico" required>${ag.servicos.map((s) => `<option value="${s.id}">${esc(s.nome)} · ${s.duracao_min} min · ${brl(s.valor)}</option>`).join('')}</select></div>
-    <div><label>Dia</label><input type="date" name="dia" required value="${d}"></div><div><label>Hora</label><input type="time" name="hora" required value="${h}" step="300"></div>
+    <div><label>Dia</label>${campoDia(d)}</div><div><label>Hora</label><input name="hora" required value="${h}" inputmode="numeric" placeholder="14:00" maxlength="5"></div>
     <div><label>Forma de pagamento</label><select name="pag"><option>Pix</option><option>Dinheiro</option><option>Cartão</option><option>Transferência</option></select></div>
     <div><label>Já está pago?</label><select name="pago"><option value="">Não</option><option value="1">Sim</option></select></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold">Marcar</button><button type="button" class="btn ghost" onclick="document.getElementById('form-at').innerHTML=''">Cancelar</button></div><p id="msg" class="nota" role="alert"></p></form>`;
   const f = document.querySelector('#form-at select'); f.focus(); f.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
-async function salvarAtend(e) { e.preventDefault(); const d = dados(e); const s = ag.servicos.find((x) => x.id === d.servico);
+async function salvarAtend(e) { e.preventDefault(); const d = dados(e); if (!normDia(d) || !normHora(d, 'hora')) return false; const s = ag.servicos.find((x) => x.id === d.servico);
   const inicio = new Date(ts(d.dia, d.hora)); const fim = new Date(inicio.getTime() + s.duracao_min * 60000);
   const hs = ag.horarios.filter((x) => x.dia_semana === dow(d.dia));
   const dentro = hs.some((x) => minutos(d.hora) >= minutos(x.inicio) && minutos(d.hora) + s.duracao_min <= minutos(x.fim));
-  if (!dentro && !confirm('Este horário está fora dos seus horários de atendimento. Marcar mesmo assim?')) return false;
+  if (!dentro && !(await confirmar('Este horário está fora dos seus horários de atendimento. Marcar mesmo assim?'))) return false;
   const { error } = await db.from('atendimentos').insert({ cliente: d.cliente, servico: s.id, inicio: inicio.toISOString(), fim: fim.toISOString(), valor: s.valor, forma_pagamento: d.pag, pago: !!d.pago });
   if (error) return msg(erroAgenda(error)), false;
   document.getElementById('form-at').innerHTML = ''; ag.data = d.dia; carregarAgenda(); return false; }
@@ -394,19 +394,19 @@ async function detalheAtend(id) { const a = ag.atend.find((x) => x.id === id); c
     <button class="mini" style="color:var(--muted);border-color:var(--line)" onclick="document.getElementById('form-at').innerHTML=''">Fechar</button></div></div>`;
   document.getElementById('form-at').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 async function marcarPago(id, pago) { await db.from('atendimentos').update({ pago }).eq('id', id); document.getElementById('form-at').innerHTML = ''; carregarAgenda(); }
-async function cancelarAtend(id) { if (!confirm('Cancelar este atendimento? O horário fica livre.')) return;
+async function cancelarAtend(id) { if (!(await confirmar('Cancelar este atendimento? O horário fica livre.'))) return;
   await db.from('atendimentos').update({ status: 'cancelado' }).eq('id', id); document.getElementById('form-at').innerHTML = ''; carregarAgenda(); }
 async function desbloquear(id) { await db.from('bloqueios').delete().eq('id', id); carregarAgenda(); }
 
 // --- Bloquear / Imprevisto ---
 telas.imprevisto = () => casca('agenda', topo('Imprevisto ou folga', 'Bloquear <i>dia ou horário</i>') + `<form class="painel" style="margin-top:32px" onsubmit="return verImprevisto(event)">
-  <div class="duas" style="gap:16px"><div><label>Dia</label><input type="date" name="dia" required value="${ag.data < hojeSP() ? hojeSP() : ag.data}"></div>
+  <div class="duas" style="gap:16px"><div><label>Dia</label>${campoDia(ag.data < hojeSP() ? hojeSP() : ag.data)}</div>
   <div><label>O que bloquear</label><select name="tipo" onchange="document.getElementById('faixa').style.display=this.value==='faixa'?'grid':'none'"><option value="dia">O dia inteiro</option><option value="faixa">Só um horário</option></select></div></div>
-  <div id="faixa" class="duas" style="gap:16px;display:none"><div><label>Das</label><input type="time" name="ini" value="12:00"></div><div><label>Às</label><input type="time" name="fim" value="14:00"></div></div>
+  <div id="faixa" class="duas" style="gap:16px;display:none"><div><label>Das</label><input name="ini" value="12:00" inputmode="numeric" maxlength="5"></div><div><label>Às</label><input name="fim" value="14:00" inputmode="numeric" maxlength="5"></div></div>
   <label>Motivo (só você vê)</label><input name="motivo" placeholder="Ex.: viagem, consulta médica">
   <button class="btn gold">Continuar</button><p id="msg" class="nota" role="alert"></p></form><div id="impr"></div>`);
 let impr = null;
-async function verImprevisto(e) { e.preventDefault(); const d = dados(e);
+async function verImprevisto(e) { e.preventDefault(); const d = dados(e); if (!normDia(d) || (d.tipo === 'faixa' && (!normHora(d, 'ini') || !normHora(d, 'fim')))) return false;
   const inicio = d.tipo === 'dia' ? ts(d.dia, '00:00') : ts(d.dia, d.ini), fim = d.tipo === 'dia' ? ts(addDias(d.dia, 1), '00:00') : ts(d.dia, d.fim);
   if (new Date(fim) <= new Date(inicio)) return msg('O horário final precisa ser depois do inicial.'), false;
   const { data, error } = await db.from('atendimentos').select('*, clientes(nome,whatsapp), servicos(nome)').lt('inicio', fim).gt('fim', inicio).neq('status', 'cancelado').order('inicio');
@@ -422,10 +422,34 @@ async function verImprevisto(e) { e.preventDefault(); const d = dados(e);
   document.getElementById('impr').scrollIntoView({ behavior: 'smooth' }); return false; }
 async function confirmarBloqueio() {
   if (impr.atend.length && document.getElementById('canc')?.checked) {
-    const { error } = await db.from('atendimentos').update({ status: 'cancelado' }).in('id', impr.atend.map((a) => a.id)); if (error) return alert(error.message); }
-  else if (impr.atend.length) return alert('Para bloquear, os atendimentos desse horário precisam ser cancelados (marque a caixinha) ou remarcados antes.');
-  const { error } = await db.from('bloqueios').insert({ inicio: impr.inicio, fim: impr.fim, motivo: impr.motivo }); if (error) return alert(error.message);
+    const { error } = await db.from('atendimentos').update({ status: 'cancelado' }).in('id', impr.atend.map((a) => a.id)); if (error) return aviso(error.message); }
+  else if (impr.atend.length) return aviso('Para bloquear, os atendimentos desse horário precisam ser cancelados (marque a caixinha) ou remarcados antes.');
+  const { error } = await db.from('bloqueios').insert({ inicio: impr.inicio, fim: impr.fim, motivo: impr.motivo }); if (error) return aviso(error.message);
   ag.data = diaSP(impr.inicio); ag.vista = 'dia'; location.hash = '#/agenda'; }
+
+
+// ---------- Avisos e confirmações dentro da página (sem janelas do navegador) ----------
+function aviso(t) { const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'alert'); el.textContent = t;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 5000); }
+function confirmar(t, palavra) { return new Promise((ok) => {
+  const m = document.createElement('div'); m.className = 'modal-fundo';
+  m.innerHTML = `<div class="painel modal" role="dialog" aria-modal="true"><p>${esc(t)}</p>${palavra ? '<input id="conf-txt" autocomplete="off">' : ''}
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn ghost" data-r="0">Voltar</button><button class="btn gold" data-r="1">Confirmar</button></div></div>`;
+  m.onclick = (e) => { const r = e.target.closest('[data-r]'); if (!r && e.target !== m) return;
+    const sim = r?.dataset.r === '1' && (!palavra || m.querySelector('#conf-txt').value.trim().toUpperCase() === palavra);
+    if (r?.dataset.r === '1' && !sim) return aviso(`Digite ${palavra} para confirmar.`);
+    m.remove(); ok(!!sim); };
+  document.body.appendChild(m); m.querySelector(palavra ? 'input' : '.gold').focus(); }); }
+// Campo de dia: atalhos dos próximos dias + digitação dd/mm/aaaa (funciona em qualquer navegador)
+function campoDia(d) { const dias = [...Array(14)].map((_, i) => addDias(hojeSP(), i));
+  return `<input name="dia" required value="${dataBR(d)}" placeholder="dd/mm/aaaa" inputmode="numeric" maxlength="10" style="margin-bottom:8px">
+  <div class="chips" style="margin-bottom:18px">${dias.map((x, i) => `<button type="button" class="chip mini-chip" onclick="this.closest('div').previousElementSibling.value='${dataBR(x)}'">${i === 0 ? 'Hoje' : i === 1 ? 'Amanhã' : DIAS[dow(x)].slice(0, 3) + ' ' + x.slice(8) + '/' + x.slice(5, 7)}</button>`).join('')}</div>`; }
+function normDia(d) { const m = String(d.dia).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  const iso = m && `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  if (!iso || addDias(iso, 0) !== iso) { msg('Dia inválido. Use dd/mm/aaaa, por exemplo 17/12/2026.'); return false; } d.dia = iso; return true; }
+function normHora(d, k) { const m = String(d[k]).trim().replace(/h$/i, ':00').match(/^(\d{1,2})(?::|h)?(\d{2})?$/);
+  if (!m || +m[1] > 23 || +(m[2] || 0) > 59) { msg('Hora inválida. Use, por exemplo, 14:00.'); return false; }
+  d[k] = `${m[1].padStart(2, '0')}:${m[2] || '00'}`; return true; }
 
 // Admin real
 telas.admin = () => `<div class="cx" style="max-width:760px">${topo('Somente o dono do sistema', 'Administrador')}<section id="admin" style="margin-top:32px"><p class="nota">Carregando...</p></section><p class="nota">Este painel não mostra clientes nem anotações de ninguém.</p></div>`;
@@ -435,7 +459,7 @@ async function carregarAdmin() {
   const nomes = { A: 'Semente', B: 'Caminho', C: 'Reino' };
   box.innerHTML = data.map((u) => linha(`<strong>${esc(u.email)}</strong><span class="d">desde ${new Date(u.desde).toLocaleDateString('pt-BR')} · ${u.contatos} contatos</span>`,
     `<div class="tabs">${'ABC'.split('').map((p) => `<button class="chip ${u.plano === p ? 'on' : ''}" onclick="mudarPlano('${u.id}','${p}')">${nomes[p]}</button>`).join('')}</div>`)).join(''); }
-async function mudarPlano(id, p) { const { error } = await db.rpc('admin_mudar_plano', { p_id: id, p_plano: p }); error ? alert(error.message) : carregarAdmin(); }
+async function mudarPlano(id, p) { const { error } = await db.rpc('admin_mudar_plano', { p_id: id, p_plano: p }); error ? aviso(error.message) : carregarAdmin(); }
 
 // Aceite público real: #/aceite/TOKEN
 async function carregarAceite(token) {
@@ -464,3 +488,6 @@ async function abrir() {
 }
 if (db) db.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') location.hash = '#/novasenha'; });
 addEventListener('hashchange', abrir); abrir();
+// Mostra qualquer erro inesperado na tela, para facilitar o suporte
+addEventListener('error', (e) => aviso('Erro: ' + e.message));
+addEventListener('unhandledrejection', (e) => aviso('Erro: ' + (e.reason?.message || e.reason)));
