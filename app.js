@@ -1,4 +1,4 @@
-const VERSAO = 30;
+const VERSAO = 31;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -497,6 +497,7 @@ function normHora(d, k) { const m = String(d[k]).trim().replace(/h$/i, ':00').ma
 const MODELOS = {
   confirmacao: { nome: 'Confirmação', padrao: 'Olá, {nome}! Seu atendimento de {serviço} está confirmado para {data} às {hora}. Valor: {valor}. Pagamento: {pagamento}. Chave Pix: {pix}\nAntes do atendimento, leia e aceite as regras: {link_regras}' },
   lembrete: { nome: 'Lembrete do dia', padrao: 'Olá, {nome}! Passando para lembrar do seu atendimento de {serviço} hoje às {hora}. Valor: {valor} ({pagamento}). Chave Pix: {pix}. Até logo!' },
+  vespera: { nome: 'Lembrete da véspera', padrao: 'Olá, {nome}! Lembrando do seu atendimento de {serviço} amanhã, {data}, às {hora}. Valor: {valor} ({pagamento}). Chave Pix: {pix}. Qualquer imprevisto, me avise. Até amanhã!' },
   remarcacao: { nome: 'Remarcação', padrao: 'Olá, {nome}! Tive um imprevisto e não poderei atender no dia {data} às {hora} ({serviço}). Podemos remarcar? Me diga o melhor dia para você.' },
 };
 const VAR_DESC = { nome: 'Primeiro nome do cliente', 'serviço': 'Nome do serviço', data: 'Data (dia/mês/ano)', hora: 'Horário', valor: 'Valor em reais', pagamento: 'Forma de pagamento', pix: 'Sua chave Pix', link_regras: 'Link para aceitar as regras' };
@@ -531,7 +532,7 @@ async function enviarMsg(tipo, id) {
   const janela = window.open('about:blank', '_blank'); // abre já, para o navegador não bloquear
   const txt = await montarMsg(tipo, a);
   if (janela) janela.location = waLink(a.clientes.whatsapp, txt); else location.href = waLink(a.clientes.whatsapp, txt);
-  if (tipo === 'lembrete') { await db.from('atendimentos').update({ lembrete_enviado: true }).eq('id', id); if (location.hash.startsWith('#/hoje')) carregarHoje(); }
+  if (tipo === 'lembrete' || tipo === 'vespera') { await db.from('atendimentos').update(tipo === 'lembrete' ? { lembrete_enviado: true } : { lembrete_vespera: true }).eq('id', id); if (location.hash.startsWith('#/hoje')) carregarHoje(); }
 }
 
 // --- Tela Mensagens ---
@@ -576,16 +577,22 @@ async function carregarHoje() {
   const at = hj.data, faltaLemb = at.filter((a) => !a.lembrete_enviado && new Date(a.inicio) > new Date()), faltaTotal = pend.data.reduce((t, a) => t + Number(a.valor || 0), 0);
   const prox = at.find((a) => new Date(a.inicio) > new Date());
   const p = await perfil(); const faltaConfig = p.assistente_ok === false ? `<div class="aviso" style="margin-top:24px">Sua configuração inicial ainda não foi feita. <a class="link" href="#/assistente">Fazer agora</a> (leva uns 3 minutos)</div>` : '';
-  box.innerHTML = faltaConfig + `<div id="pedidos"></div><div class="stats"><div class="stat dest"><span class="num">${at.length}</span>atendimento${at.length === 1 ? '' : 's'} hoje${prox ? ' · o próximo às ' + horaSP(prox.inicio) : ''}</div>
+  // Fila de lembretes: hoje (ainda vai acontecer) + véspera de amanhã, só de quem tem WhatsApp
+  const temVesp = amanha.data.length && 'lembrete_vespera' in amanha.data[0];
+  filaLemb = [...faltaLemb.filter((a) => a.clientes?.whatsapp).map((a) => ['lembrete', a]), ...(temVesp ? amanha.data.filter((a) => !a.lembrete_vespera && a.clientes?.whatsapp).map((a) => ['vespera', a]) : [])];
+  const fila = filaLemb.length ? `<div class="painel fila-lemb"><div><strong>${ic('send')} ${filaLemb.length} lembrete${filaLemb.length === 1 ? '' : 's'} para enviar</strong><span class="d">Próximo: ${esc(filaLemb[0][1].clientes.nome)} · ${filaLemb[0][0] === 'vespera' ? 'amanhã' : 'hoje'} às ${horaSP(filaLemb[0][1].inicio)}. A mensagem já vai pronta; é só apertar enviar no WhatsApp e voltar aqui.</span></div><button class="btn gold" onclick="enviarProximo()">Enviar o próximo</button></div>` : '';
+  box.innerHTML = faltaConfig + `<div id="pedidos"></div>${fila}<div class="stats"><div class="stat dest"><span class="num">${at.length}</span>atendimento${at.length === 1 ? '' : 's'} hoje${prox ? ' · o próximo às ' + horaSP(prox.inicio) : ''}</div>
     <div class="stat"><span class="num">${faltaLemb.length}</span>lembrete${faltaLemb.length === 1 ? '' : 's'} para enviar</div><div class="stat"><span class="num">${brl(faltaTotal)}</span>falta receber</div></div>
     <section><h2>Atendimentos <span>${at.length} hoje</span></h2>${at.length ? at.map((a) => `<div class="row"><span class="hora">${horaSP(a.inicio)}</span><div><strong>${esc(a.clientes?.nome)}</strong><span class="d">${esc(a.servicos?.nome || '')} · ${brl(a.valor)}</span></div>
       <span class="st ${a.pago ? 'ok' : 'warn'}">${ic(a.pago ? 'check' : 'clock')}${a.pago ? 'Pago' : 'Falta pagar'}</span>
       ${a.lembrete_enviado ? `<button class="mini" disabled>${ic('check')}Lembrete enviado</button>` : `<button class="mini" onclick="enviarMsg('lembrete','${a.id}')">${ic('send')}Enviar lembrete</button>`}</div>`).join('')
       : `<div class="vazio">${lua}<p>Nenhum atendimento hoje. Toque em <b>Marcar atendimento</b> para agendar alguém.</p></div>`}</section>
     <div class="duas"><section><h2>Falta pagar <span>${brl(faltaTotal)}</span></h2>${pend.data.length ? pend.data.map((a) => linha(`<strong>${esc(a.clientes?.nome)}</strong><span class="d">${dataBR(diaSP(a.inicio)).slice(0, 5)} · ${esc(a.servicos?.nome || '')} · ${brl(a.valor)}</span>`, `<button class="mini" onclick="pagoHoje('${a.id}')">${ic('check')}Marcar pago</button>`)).join('') : '<p class="nota">Ninguém devendo. Tudo em dia!</p>'}</section>
-    <section><h2>Amanhã <span>${nomeDia(am)}</span></h2>${amanha.data.length ? amanha.data.map((a) => linha(`<strong>${horaSP(a.inicio)} · ${esc(a.clientes?.nome)}</strong><span class="d">${esc(a.servicos?.nome || '')}</span>`, `<button class="mini" onclick="enviarMsg('confirmacao','${a.id}')">${ic('send')}Confirmar</button>`)).join('') : `<div class="vazio">${lua}<p>Nenhum atendimento marcado para amanhã.</p></div>`}</section></div>`;
+    <section><h2>Amanhã <span>${nomeDia(am)}</span></h2>${amanha.data.length ? amanha.data.map((a) => linha(`<strong>${horaSP(a.inicio)} · ${esc(a.clientes?.nome)}</strong><span class="d">${esc(a.servicos?.nome || '')}</span>`, `<div class="tabs"><button class="mini" onclick="enviarMsg('confirmacao','${a.id}')">${ic('send')}Confirmar</button>${temVesp ? (a.lembrete_vespera ? `<button class="mini" disabled>${ic('check')}Lembrado</button>` : `<button class="mini" onclick="enviarMsg('vespera','${a.id}')">${ic('send')}Lembrar</button>`) : ''}</div>`)).join('') : `<div class="vazio">${lua}<p>Nenhum atendimento marcado para amanhã.</p></div>`}</section></div>`;
   carregarPedidos();
 }
+let filaLemb = [];
+function enviarProximo() { const [t, a] = filaLemb[0] || []; if (a) enviarMsg(t, a.id); }
 async function pagoHoje(id) { const { error } = await db.from('atendimentos').update({ pago: true }).eq('id', id); if (error) return aviso(error.message); carregarHoje(); }
 
 
