@@ -1,4 +1,4 @@
-const VERSAO = 14;
+const VERSAO = 15;
 // Planos (valores de teste: mude aqui quando quiser)
 const PLANOS = {
   A: { nome: 'Semente', preco: 29.90, limite: 50, recursos: ['Até 50 contatos', 'Agenda e serviços', 'Mensagens em um clique'], financeiro: false, link: false },
@@ -127,8 +127,28 @@ const telas = {
     <div class="painel"><p>Pagamento antecipado via Pix.<br>Remarcação com 24 horas de antecedência.<br>Atrasos acima de 15 minutos reduzem o tempo da sessão.</p>
     <p style="margin-top:20px"><button class="btn gold w100">Li e aceito</button></p></div><p class="nota">Esta página não mostra nenhum outro dado.</p></div>`,
 
-  termos: () => `<div class="doc"><h1>Termos de <i>Uso</i></h1><div class="aviso">Rascunho para revisão por um advogado.</div><h2>1. O serviço</h2><p>O texto completo será escrito na etapa 3.</p><p class="nota"><a class="link" href="javascript:history.back()">Voltar</a></p></div>`,
-  privacidade: () => `<div class="doc"><h1>Política de <i>Privacidade</i></h1><div class="aviso">Rascunho para revisão. Dados podem revelar religião e são sensíveis pela LGPD.</div><h2>1. Dados que guardamos</h2><p>O texto completo será escrito na etapa 3.</p><p class="nota"><a class="link" href="javascript:history.back()">Voltar</a></p></div>`,
+  termos: () => `<div class="doc"><h1>Termos de <i>Uso</i></h1><div class="aviso">Rascunho para revisão por um advogado antes do lançamento.</div>
+    <h2>1. O que é a Arcana Agenda</h2><p>Um sistema on-line que ajuda profissionais de espiritualidade (tarólogos, cartomantes, sacerdotes, numerólogos, terapeutas holísticos e outros) a organizar agenda, clientes, serviços, mensagens e pagamentos.</p>
+    <h2>2. Quem pode usar</h2><p>Pessoas maiores de 18 anos, que forneçam dados verdadeiros no cadastro e mantenham a senha em segredo. Você é responsável pelo que acontece na sua conta.</p>
+    <h2>3. Seus dados e os dados dos seus clientes</h2><p>Você é o responsável (controlador, pela LGPD) pelos dados dos seus clientes que cadastra. Use-os apenas para os seus atendimentos e tenha base legal para isso, como o consentimento do cliente. A Arcana Agenda atua como operadora: guarda e processa esses dados só para prestar o serviço.</p>
+    <h2>4. Mensagens pelo WhatsApp</h2><p>O sistema apenas abre o WhatsApp com um texto pronto. O envio é feito por você, na sua conta de WhatsApp, e é de sua responsabilidade. Não enviamos mensagens automáticas.</p>
+    <h2>5. Planos e pagamentos</h2><p>Os planos têm limites de contatos e de recursos descritos na tela de planos. Os valores podem mudar com aviso prévio de 30 dias. Nesta fase não há cobrança automática.</p>
+    <h2>6. Uso proibido</h2><p>É proibido usar o sistema para enviar spam, enganar pessoas, prometer resultados garantidos, discriminar, ou violar a lei e direitos de terceiros.</p>
+    <h2>7. Disponibilidade</h2><p>Fazemos o possível para o sistema funcionar sempre, mas podem ocorrer interrupções. Recomendamos exportar seus dados de tempos em tempos (Configurações → Exportar).</p>
+    <h2>8. Cancelamento</h2><p>Você pode excluir sua conta a qualquer momento em Configurações → Excluir conta. Todos os dados são apagados de forma definitiva.</p>
+    <h2>9. Foro</h2><p>Estes termos seguem as leis do Brasil. [Completar: cidade do foro e dados da empresa responsável, CNPJ e contato.]</p>
+    <p class="nota" style="margin-top:32px"><a class="link" href="javascript:history.back()">Voltar</a></p></div>`,
+  privacidade: () => `<div class="doc"><h1>Política de <i>Privacidade</i></h1><div class="aviso">Rascunho para revisão por um advogado antes do lançamento.</div>
+    <h2>1. Quem somos</h2><p>Arcana Agenda. [Completar: nome da empresa, CNPJ e e-mail do encarregado de dados (DPO).]</p>
+    <h2>2. Dados que guardamos</h2><p><b>Do profissional:</b> nome, e-mail, telefone, chave Pix, formas de pagamento, horários e serviços. <b>Dos clientes do profissional:</b> nome, WhatsApp, histórico de atendimentos, valores, anotações privadas e o registro de aceite das regras (data, hora e texto aceito).</p>
+    <h2>3. Dados sensíveis</h2><p>Como os atendimentos podem revelar crença ou religião, tratamos esses dados como sensíveis pela LGPD (art. 11), com cuidado redobrado: acesso restrito, criptografia na transmissão e separação total entre contas.</p>
+    <h2>4. Para que usamos</h2><p>Somente para o funcionamento do sistema: agenda, mensagens, aceite das regras e financeiro. Não vendemos, não alugamos e não usamos esses dados para publicidade.</p>
+    <h2>5. Quem tem acesso</h2><p>Cada profissional vê apenas os próprios dados, garantido por regras no banco de dados (Row Level Security). O administrador do sistema vê só e-mail, data de cadastro, plano e quantidade de contatos, nunca clientes ou anotações.</p>
+    <h2>6. Onde ficam os dados</h2><p>Em servidores do Supabase (banco de dados e login) e do Cloudflare (site). Esses fornecedores podem armazenar dados fora do Brasil, com garantias contratuais de proteção.</p>
+    <h2>7. Seus direitos</h2><p>Você pode acessar, corrigir, exportar (Configurações → Exportar) e apagar seus dados (Configurações → Excluir conta) a qualquer momento. Clientes de um profissional devem pedir seus direitos diretamente a ele.</p>
+    <h2>8. Por quanto tempo</h2><p>Enquanto a conta existir. Ao excluir a conta, todos os dados são apagados de forma definitiva.</p>
+    <h2>9. Cookies</h2><p>Usamos apenas o armazenamento do navegador necessário para manter você conectado e lembrar o tema escolhido. Não usamos cookies de rastreamento.</p>
+    <p class="nota" style="margin-top:32px"><a class="link" href="javascript:history.back()">Voltar</a></p></div>`,
 };
 
 
@@ -475,7 +495,7 @@ async function modelos() { if (!cacheModelos) { const { data } = await db.from('
 const urlSite = () => location.href.split('#')[0];
 async function linkRegras(a) {
   const { data: s } = a.servico ? await db.from('servicos').select('regras').eq('id', a.servico).single() : { data: null };
-  const regras = (s?.regras || '').trim(); if (!regras) return '(sem regras cadastradas)';
+  const regras = (s?.regras || '').trim(); if (!regras) return '';
   const { data: ex } = await db.from('aceites').select('token').eq('cliente', a.cliente).eq('texto_regras', regras).limit(1);
   let token = ex?.[0]?.token;
   if (!token) { const { data, error } = await db.from('aceites').insert({ cliente: a.cliente, texto_regras: regras }).select('token').single(); if (error) throw error; token = data.token; }
@@ -485,8 +505,10 @@ async function montarMsg(tipo, a, texto) {
   const t = texto ?? (await modelos())[tipo]; const p = await perfil();
   const val = { nome: (a.clientes?.nome || '').split(' ')[0], 'serviço': a.servicos?.nome || 'atendimento', data: dataBR(diaSP(a.inicio)), hora: horaSP(a.inicio),
     valor: brl(a.valor), pagamento: a.forma_pagamento || 'Pix', pix: p.chave_pix || '(cadastre sua chave Pix em Configurações)' };
-  if (t.includes('{link_regras}')) val.link_regras = a.id === 'exemplo' ? urlSite() + '#/aceite/exemplo' : await linkRegras(a);
-  return t.replace(/\{([^}]+)\}/g, (m, k) => val[k] ?? m);
+  let corpo = t;
+  if (t.includes('{link_regras}')) { val.link_regras = a.id === 'exemplo' ? urlSite() + '#/aceite/exemplo' : await linkRegras(a);
+    if (!val.link_regras) corpo = t.split('\n').filter((l) => !l.includes('{link_regras}')).join('\n').replace(/[^.!?\n]*\{link_regras\}[^\n]*/g, '').trim(); }
+  return corpo.replace(/\{([^}]+)\}/g, (m, k) => val[k] ?? m);
 }
 msgRemarcacao = (a) => montarMsg('remarcacao', a);
 const SEL_AT = '*, clientes(nome,whatsapp), servicos(nome)';
