@@ -25,3 +25,5 @@ async function carregarPainelDir() {
     <div class="pd-bloco"><small>Próximos atendimentos</small>${prox?.length ? prox.map((a) => `<p class="pd-linha"><b>${diaSP(a.inicio) === hojeSP() ? 'Hoje' : nomeDia(diaSP(a.inicio))} · ${horaSP(a.inicio)}</b><span>${esc(a.clientes?.nome || '')} · ${esc(a.servicos?.nome || '')}</span></p>`).join('') : '<p class="nota">Nenhum atendimento marcado.</p>'}<a class="link" href="#/agenda">Abrir agenda</a></div>
     ${'assinante_desde' in p && !p.cortesia ? `<div class="pd-bloco"><small>Seu desconto</small><p class="pd-linha">Bata as metas e pague até <b>${METAS.teto}% menos</b>.</p><a class="link" href="#/plano">Ver minhas metas</a></div>` : ''}`;
 }
+// A janela do app instalado pode abrir pequena e crescer depois: carrega o painel quando ficar larga o bastante
+let _tPainel; addEventListener('resize', () => { clearTimeout(_tPainel); _tPainel = setTimeout(() => { const b = document.getElementById('painel-dir'); if (b && !b.innerHTML.trim() && innerWidth >= 1600) carregarPainelDir(); }, 300); });
