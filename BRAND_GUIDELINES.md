@@ -14,7 +14,7 @@
 
 ## Tipografia
 - Títulos: **Cormorant Garamond** (usar números alinhados: `font-variant-numeric: lining-nums`).
-- Texto: **Manrope** no Agenda e no site-mãe; o Collectibles usa **IBM Plex Sans**. Avaliar unificar no futuro.
+- Texto: **IBM Plex Sans** (institucional, decidido em 14/12/2026). Produtos podem ter variações próprias.
 
 ## Elementos
 Simbologia celestial, geometria orbital (mandalas, órbitas), iluminação cinematográfica, céu em vídeo, ornamentos discretos.
