@@ -12,7 +12,7 @@ function intervaloRel() {
 // Barras simples em SVG: [[rótulo, valor]]
 function barras(itens, fmt = (v) => v) {
   if (!itens.length) return '<p class="nota">Nada no período.</p>'; const max = Math.max(1, ...itens.map((i) => i[1]));
-  return `<div class="rel-barras">${itens.map(([r, v]) => `<div class="rel-linha"><span>${esc(r)}</span><i><b style="width:${v / max * 100}%"></b></i><em>${fmt(v)}</em></div>`).join('')}</div>`;
+  return `<div class="rel-barras" style="display:grid;gap:8px;margin-top:8px">${itens.map(([r, v]) => `<div class="rel-linha" style="display:grid;grid-template-columns:minmax(70px,34%) 1fr auto;gap:10px;align-items:center"><span>${esc(r)}</span><i style="display:block;height:10px;border-radius:9px;background:rgba(127,110,160,.25);overflow:hidden"><b style="display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#6A45E0,#D9B45B);width:${v / max * 100}%"></b></i><em style="font-style:normal;text-align:right">${fmt(v)}</em></div>`).join('')}</div>`;
 }
 const somaPor = (lista, chave, val = () => 1) => Object.entries(lista.reduce((o, x) => { const k = chave(x); o[k] = (o[k] || 0) + val(x); return o; }, {})).sort((a, b) => b[1] - a[1]);
 
@@ -33,7 +33,7 @@ async function carregarRelatorios() {
   box.innerHTML = `<div class="stats" style="margin-top:24px"><div class="stat dest"><span class="num">${brl(receb - totDesp)}</span>lucro (recebido − despesas)</div>
     <div class="stat"><span class="num">${brl(receb)}</span>recebido</div><div class="stat"><span class="num">${brl(areceber)}</span>a receber</div><div class="stat"><span class="num">${brl(totDesp)}</span>despesas</div></div>
     <div class="stats"><div class="stat"><span class="num">${at.length}</span>atendimentos</div><div class="stat"><span class="num">${brl(at.length ? (receb + areceber) / at.length : 0)}</span>valor médio</div>
-    <div class="stat"><span class="num">${clientesUnicos}</span>clientes atendidos · ${c.data?.length || 0} novos</div><div class="stat"><span class="num">${canc.length}</span>cancelados${todos.length ? ` (${Math.round(canc.length / todos.length * 100)}%)` : ''}</div></div>
+    <div class="stat"><span class="num">${clientesUnicos}</span>${clientesUnicos === 1 ? 'cliente atendido' : 'clientes atendidos'}</div><div class="stat"><span class="num">${c.data?.length || 0}</span>clientes novos cadastrados</div><div class="stat"><span class="num">${canc.length}</span>cancelados${todos.length ? ` (${Math.round(canc.length / todos.length * 100)}%)` : ''}</div></div>
     ${at.length ? `<div class="mapa-grade">
       <div class="painel"><h3>Serviços mais procurados</h3>${barras(somaPor(at, (x) => x.servicos?.nome || 'Sem serviço').slice(0, 8))}</div>
       <div class="painel"><h3>Clientes que mais voltam</h3>${barras(somaPor(at, (x) => x.clientes?.nome || '?').slice(0, 8))}</div>
