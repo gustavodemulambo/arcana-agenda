@@ -1,4 +1,4 @@
-const VERSAO = 45;
+const VERSAO = 46;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -118,7 +118,7 @@ const telas = {
     ${linha('<strong>João P.</strong><span class="d">14/12 · Jogo de búzios · R$ 150</span>', '<span class="st warn">Pendente</span>', `<button class="mini">${ic('check')}Marcar pago</button>`)}
     ${linha('<strong>Marina S.</strong><span class="d">14/12 · Leitura de tarô · R$ 120</span>', '<span class="st ok">Pago</span>', '')}</section>`),
 
-  config: () => casca('config', topo('Sua conta', 'Configurações') + `<section style="margin-top:32px">${estaInstalado() ? '' : `<div class="painel" style="margin-bottom:24px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Arcana na tela inicial</b><p class="nota" style="margin:4px 0 0">Abra a Arcana com um toque, como um aplicativo, no celular ou no computador.</p></div><button class="btn gold" onclick="mostrarInstalar(true)">${ic('plus')}Instalar o Arcana</button></div>`}
+  config: () => casca('config', topo('Sua conta', 'Configurações') + `<section style="margin-top:32px">${estaInstalado() ? '' : `<div class="painel" style="margin-bottom:24px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Arcana na tela inicial</b><p class="nota" style="margin:4px 0 0">Abra a Arcana com um toque, como um aplicativo, no celular ou no computador.</p></div><button class="btn gold" onclick="mostrarInstalar(true)">${ic('plus')}Instalar o Arcana</button></div>`}<div class="painel" style="margin-bottom:24px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Tour pelo app</b><p class="nota" style="margin:4px 0 0">Veja de novo, em 1 minuto, para que serve cada área.</p></div><button class="btn ghost" onclick="abrirTour()">${ic('spark')}Ver o tour</button></div>
     ${linha('<strong>Horários de atendimento</strong><span class="d">Os dias e horas em que você atende, toda semana</span>', '<a class="mini" href="#/horarios">Editar</a>')}
     ${linha('<strong>Seus dados e chave Pix</strong><span class="d">Nome, telefone e chave Pix que vão nas mensagens</span>', '<a class="mini" href="#/perfil">Editar</a>')}
     ${linha(`<strong>Meu plano</strong><span class="d">${PLANOS[cachePerfil?.plano || 'A'].nome} · ${brl(PLANOS[cachePerfil?.plano || 'A'].preco)}/mês</span>`, '<a class="mini" href="#/plano">Ver planos</a>')}
@@ -1055,7 +1055,8 @@ addEventListener('appinstalled', () => { document.getElementById('instalar')?.re
 addEventListener('hashchange', () => setTimeout(mostrarInstalar, 1500)); addEventListener('DOMContentLoaded', () => setTimeout(mostrarInstalar, 4000));
 // Aviso discreto depois do login. "Agora não" esconde por 14 dias. forcar = botão das Configurações.
 function mostrarInstalar(forcar) {
-  if (estaInstalado() || document.getElementById('instalar') || !document.querySelector('.shell')) return;
+  if (estaInstalado() || document.getElementById('instalar') || document.getElementById('tour') || !document.querySelector('.shell')) return;
+  if (!forcar && !localStorage.tourVisto) return;
   if (!forcar && (localStorage.instalado || Number(localStorage.instalarDepois || 0) > Date.now())) return;
   const ios = ehIphone();
   let corpo;

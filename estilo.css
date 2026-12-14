@@ -428,3 +428,10 @@ body.claro .desc-topo strong{background:linear-gradient(180deg,#A8822E,#6b4f12);
 .inst-acoes{display:flex;gap:10px;flex-wrap:wrap}.inst-acoes .btn{flex:1}
 .inst-x{position:absolute;top:10px;right:12px;background:none;border:0;color:var(--muted);font-size:24px;cursor:pointer;line-height:1;padding:6px}
 @media(max-width:600px){#instalar{left:16px;right:16px;bottom:16px;width:auto}}
+/* v46 · tour de boas-vindas */
+.tour-card{position:relative;text-align:center;max-width:440px;padding:34px 28px 26px}
+.tour-ic{width:72px;height:72px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#D9B45B33,transparent 70%);border:1px solid var(--gold);animation:tourBrilho 3s ease-in-out infinite}.tour-ic .ic{width:32px;height:32px;color:var(--gold)}
+.tour-num{color:var(--gold);letter-spacing:.2em;text-transform:uppercase;font-size:11px}.tour-card h2{font-size:34px;margin:6px 0 10px}.tour-card p{color:var(--muted);margin:0 0 18px}
+.tour-pontos{display:flex;gap:6px;justify-content:center;margin-bottom:18px}.tour-pontos i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:all .3s}.tour-pontos i.on{background:var(--gold);width:20px;border-radius:4px}
+@keyframes tourBrilho{50%{box-shadow:0 0 30px #D9B45B55}}
+.inst-acoes .btn{justify-content:center}
