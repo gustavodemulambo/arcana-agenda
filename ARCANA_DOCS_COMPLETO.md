@@ -23,8 +23,14 @@ ARCANA é uma marca de **tecnologia, arte, cultura e espiritualidade**. Objetivo
 - Não inventar informações, não prometer resultados espirituais, não fazer diagnósticos.
 - Dados de crença religiosa e saúde podem ser **dados sensíveis (LGPD)**: proteger e isolar.
 - Dados de clientes do Agenda **não** se misturam com dados de colecionadores.
-- Colecionáveis: sem NFT/blockchain/cripto; sem promessa de valorização; operações financeiras fora do MVP.
+- Colecionáveis: MVP sem NFT/blockchain/cripto e sem promessa de valorização. Operações financeiras ficam fora do MVP, mas **continuam no planejamento comercial** (ver abaixo).
 - Produtos futuros aparecem como **planejados, sem datas**; nada simulado como se estivesse à venda.
+
+## Visão comercial (decisão do fundador, 14/12/2026)
+A ARCANA é um ecossistema **empresarial e comercial**. Todos os produtos podem ter modelos próprios de receita; a receita não fica restrita à Agenda. Gratuidade em fases de desenvolvimento ou teste **não** é obrigação permanente, e nenhum produto é "permanentemente gratuito" sem autorização expressa do fundador. Possibilidades comerciais não são excluídas dos documentos só por estarem fora do MVP. Esta visão **não autoriza** ativar operações financeiras ainda não validadas.
+
+Toda funcionalidade é classificada em uma destas categorias (ver PRODUCT_REGISTRY.md):
+- **Gratuita** · **Paga** · **No MVP** · **Comercial futura** · **Condicionada à validação jurídica/regulatória**
 - Não comprar domínios, contratar serviços ou publicar sem autorização do fundador.
 - Claude Code **não mexe** no projeto de colecionáveis sem autorização explícita.
 - Nunca registrar senhas, tokens, chaves ou dados pessoais de clientes em documentos.
@@ -56,6 +62,8 @@ Formato: data · decisão · quem decidiu.
 - 14/12/2026 · Asaas como provedor. Validar a auditoria antes de pagamentos reais. Não presumir CNPJ · Fundador/ChatGPT
 - 14/12/2026 · Não criar infraestrutura financeira própria; usar provedores autorizados · Fundador/ChatGPT
 - 14/12/2026 · Sem servidor MCP próprio por agora. A documentação compartilhada é a fonte central · Fundador/ChatGPT
+- 14/12/2026 · **Visão comercial:** ARCANA é ecossistema empresarial e comercial; todos os produtos podem ter receita própria (Collectibles: venda, pacotes, edições, marketplace, comissões, revenda/recompra condicionada; Games: jogos, expansões, itens, passes). Gratuidade em teste não é permanente; nada é gratuito para sempre sem autorização. Classificar funções em grátis/pago/MVP/futuro/condicionado à validação. Não autoriza ativar operações financeiras não validadas · Fundador
+- 14/12/2026 · Atraso no pagamento da Agenda: 7 dias de prazo antes de voltar ao plano Semente · Fundador
 - 14/12/2026 · Collectibles segue o roadmap próprio de 27 fases (Codex). Claude não altera · Fundador
 - 14/12/2026 · Dados da Agenda isolados dos outros produtos · Fundador/ChatGPT
 - 14/12/2026 · Lembrete WhatsApp: versão grátis (wa.me) agora, API oficial no futuro · Fundador
@@ -69,6 +77,11 @@ Formato: data · decisão · quem decidiu.
 
 Cada agente adiciona uma entrada no topo ao terminar uma entrega.
 
+## 14/12/2026 · Claude Code (v38)
+**Entregue:** ajustes da auditoria Asaas (histórico, aviso repetido, estorno, cancelamento, 7 dias de prazo, aba Pagamentos) e a visão comercial do fundador nos documentos (tabela de receitas por produto).
+**Pendente (fundador):** rodar 16-pagamentos.sql, atualizar as 2 funções no Supabase, marcar eventos de assinatura e estorno no webhook do Asaas, testar no sandbox.
+**Para o Codex:** a visão comercial do Collectibles foi registrada só nos documentos; nenhum código alterado.
+
 ## 14/12/2026 · Claude Code (Agenda + site-mãe)
 **Entregue:** documentação mestre, roadmap da Agenda, status real, auditoria Asaas, checklists de segurança e de lançamento, estrutura do site-mãe, custos, este arquivo e DECISION_LOG. `ARCANA_DOCS_COMPLETO.md` agora é gerado por `sh gerar-docs.sh`. Fontes Cormorant Garamond + IBM Plex Sans e telas de trabalho mais sóbrias na prévia.
 **Pendente (precisa do fundador):** ok para publicar a prévia; decisões da auditoria Asaas (carência no atraso); revisão jurídica; plano Supabase.
@@ -81,16 +94,17 @@ Cada agente adiciona uma entrada no topo ao terminar uma entrega.
 
 # Roadmap do ecossistema ARCANA
 
-Proposta sujeita à aprovação do fundador. **Sem datas, preços ou compromissos comerciais.**
+Proposta sujeita à aprovação do fundador. **Sem datas e sem promessas comerciais públicas.** Todos os produtos podem ter receita própria (ver modelos em PRODUCT_REGISTRY.md); nada é gratuito para sempre sem autorização do fundador.
 
 | Etapa | Foco | Estado |
 |---|---|---|
 | A · Fundação institucional | Identidade, site-mãe, apresentação dos produtos, documentação compartilhada | Em andamento (site-mãe em prévia, docs criados) |
 | B · Primeiros produtos | ARCANA Agenda, continuar Collectibles, testes fechados | Em andamento |
 | C · Consolidação comercial | Validar planos do Agenda, suporte, documentação jurídica, monitoramento, segurança | Parcial (cobrança Asaas em modo teste) |
-| D · Expansão de conteúdo | Library, Tarot, Oracles | Planejado |
-| E · Expansão criativa e física | Physical, Games, Studio | Planejado |
+| D · Expansão de conteúdo | Library, Tarot, Oracles (cada um com modelo de receita próprio) | Planejado |
+| E · Expansão criativa e física | Physical, Games, Studio (venda de produtos, jogos, itens digitais, serviços) | Planejado |
 | F · Integração do ecossistema | Identidade unificada, integrações, i18n | Planejado |
+| G · Operações financeiras avançadas | Marketplace, comissões entre produtos, revenda/recompra no Collectibles | Condicionado à validação jurídica, financeira e operacional |
 
 ## Roadmap proposto para o ARCANA Agenda
 **Já feito (prévia):** agenda sem conflito, clientes, serviços, mensagens WhatsApp (wa.me), aceite de regras, link de agendamento, financeiro + despesas, relatórios, mapa astral, diário de tiragens, calendário lunar, ficha espiritual, indicação/comissões, cobrança recorrente Asaas (teste), metas com desconto, lembretes (fila + véspera).
@@ -98,16 +112,16 @@ Proposta sujeita à aprovação do fundador. **Sem datas, preços ou compromisso
 **Próximo (proposta):**
 1. Publicar a prévia no oficial (após ok do fundador) e testes fechados com profissionais reais.
 2. Revisão jurídica de Termos/Privacidade (CNPJ, contato, dados sensíveis).
-3. Asaas em produção (exige conta real; subcontas provavelmente exigem CNPJ).
+3. Asaas em produção (conta real; confirmar com o Asaas o tipo de conta necessário).
 4. Lista de espera; cancelamento/reagendamento pelo próprio cliente via link.
 5. Integração com calendário externo (Google Agenda) — avaliar.
 6. Secretária virtual com IA (somente com regras: não inventar, não prometer, pedir confirmação).
 7. WhatsApp oficial (API Meta, pago) como extra do plano Reino, quando houver CNPJ.
-8. "Gateway do Arcana": profissional cobra os próprios clientes com taxa da ARCANA (subcontas Asaas) — depende de CNPJ e análise jurídica.
+8. "Gateway do Arcana": profissional cobra os próprios clientes com taxa da ARCANA (subcontas Asaas) — condicionado à validação jurídica e às regras do provedor.
 9. Versão em inglês.
 
 ## Collectibles (Codex) — referência
-27 fases. Último estado informado: fases 01–07 implementadas (segundo o Codex), fase 08 autorizada; nenhuma carta oficial publicada; integração Supabase e auditoria pendentes.
+27 fases. Visão comercial de longo prazo preservada: venda de cartas, pacotes pagos, edições especiais, marketplace, troca entre colecionadores, comissões; revenda e recompra condicionadas à validação. Último estado informado: fases 01–07 implementadas (segundo o Codex), fase 08 autorizada; nenhuma carta oficial publicada; integração Supabase e auditoria pendentes.
 
 ---
 
@@ -118,14 +132,28 @@ Proposta sujeita à aprovação do fundador. **Sem datas, preços ou compromisso
 | Produto | Status | Responsável | Endereço atual | Observações |
 |---|---|---|---|---|
 | ARCANA (site-mãe) | Prévia | Claude Code | visual.arcana-agenda.pages.dev/marca.html | Domínio definitivo a decidir |
-| ARCANA Agenda | Publicado (v15) + prévia (v36) | Claude Code | arcana-agenda.pages.dev · visual.arcana-agenda.pages.dev | Supabase + Cloudflare Pages + Asaas (teste) |
-| ARCANA Collectibles | Em desenvolvimento | Codex | — | Next.js/TS/Supabase; sem NFT; MVP sem dinheiro real |
+| ARCANA Agenda | Publicado (v15) + prévia (v38) | Claude Code | arcana-agenda.pages.dev · visual.arcana-agenda.pages.dev | Supabase + Cloudflare Pages + Asaas (teste) |
+| ARCANA Collectibles | Em desenvolvimento | Codex | — | Next.js/TS/Supabase; MVP sem NFT e sem dinheiro real; visão comercial de longo prazo preservada |
 | ARCANA Tarot | Planejado | — | — | 78 cartas autorais, digital e físico |
 | ARCANA Oracles | Planejado | — | — | Oráculos autorais |
 | ARCANA Library | Planejado | — | — | Enciclopédia; separar história, arte e crença |
 | ARCANA Physical | Planejado | — | — | Baralhos, cartas, livros, impressões |
 | ARCANA Games | Planejado | — | — | Jogos com universos autorais |
 | ARCANA Studio | Planejado | — | — | Produção criativa e tecnológica |
+
+## Modelos de receita por produto
+Legenda: **Grátis** · **Pago** · **MVP** (já no primeiro lançamento) · **Futuro** (comercial planejado) · **Validar** (depende de análise jurídica, financeira e regulatória). Nenhum item é gratuito para sempre sem autorização do fundador.
+
+| Produto | Grátis | Pago | MVP | Futuro | Validar |
+|---|---|---|---|---|---|
+| Agenda | Plano Semente (fase atual) | Planos Caminho e Reino (assinatura mensal) | Assinatura via Asaas, indicação com comissão, metas com desconto | WhatsApp API no Reino, extras pagos | Cobrança dos atendimentos dos profissionais com taxa ARCANA (subcontas) |
+| Collectibles | Exploração do catálogo (fase de testes) | — | Catálogo e conta, sem dinheiro real | Venda de cartas digitais, pacotes pagos, edições especiais, marketplace, troca entre colecionadores, comissão sobre transações | Revenda por dinheiro real e recompra pela plataforma; pacotes aleatórios pagos |
+| Games | — | — | — | Venda de jogos, expansões, itens digitais, passes, conteúdos exclusivos | Itens com valor real ou aleatórios pagos |
+| Tarot | — | — | — | Baralhos digitais, leituras e conteúdos premium | — |
+| Oracles | — | — | — | Oráculos digitais e conteúdos premium | — |
+| Library | Parte do acervo (a definir) | — | — | Assinatura de conteúdo, cursos, e-books | — |
+| Physical | — | — | — | Venda de baralhos, cartas, livros e impressões | Logística, impostos e garantias |
+| Studio | — | — | — | Serviços criativos e licenciamento | Contratos e direitos autorais |
 
 ## ARCANA Agenda — responsabilidades
 Agenda, clientes, serviços, mensagens, financeiro, ferramentas espirituais e assinatura do profissional. **Não** guarda dados de colecionadores.
@@ -215,23 +243,25 @@ Sobre · Ecossistema · Produtos · Novidades · Contato · versão EN. Futuro: 
 
 ## ARCANA Agenda
 - **Oficial:** v15 em `arcana-agenda.pages.dev` (branch `main`, publica sozinho).
-- **Prévia:** v36 na branch `visual` (`visual.arcana-agenda.pages.dev`). Aguardando ok do fundador para publicar.
-- SQL do Supabase: `supabase/01` a `15` (o fundador roda manualmente no SQL Editor).
+- **Prévia:** v38 na branch `visual` (`visual.arcana-agenda.pages.dev`). Aguardando ok do fundador para publicar.
+- SQL do Supabase: `supabase/01` a `16` (o fundador roda manualmente no SQL Editor).
 - Edge Functions: `assinatura` e `asaas-webhook` (Asaas em **sandbox**). Segredos ficam só nos Secrets do Supabase.
 
 ### Pendências e riscos
 - Termos e Privacidade são rascunho: precisam de revisão jurídica, CNPJ e contato.
 - Ficha espiritual e anotações podem conter dados sensíveis (LGPD): manter RLS, avaliar consentimento explícito.
-- Asaas em produção: conta real; subcontas (gateway) provavelmente exigem CNPJ. MEI não cobre atividade de software.
+- Asaas em produção: conta real e decisão do tipo de conta.
+- Asaas (v38): histórico de pagamentos com proteção contra aviso repetido, estorno/contestação e cancelamento direto no Asaas tratados, 7 dias de prazo no atraso (16-pagamentos.sql). Falta testar no sandbox.
+- Não presumir que é preciso CNPJ: confirmar com o Asaas.
 - Preços dos planos estão duplicados em `app.js` e nas Edge Functions (mudar nos dois).
-- Visual do Agenda é ornamentado (vídeo, constelações): conferir com a diretriz de "ferramenta profissional e acessível".
+- Visual: v37 adotou Cormorant + IBM Plex Sans e telas de trabalho sóbrias.
 
 ## Site-mãe ARCANA
 - `marca.html` (prévia). Seções: abertura, essência, Projeto 1 (Agenda), roadmap com os produtos do ecossistema.
 - Falta: páginas Sobre/Novidades/Contato, versão em inglês, SEO, domínio.
 
 ## ARCANA Collectibles
-- Responsabilidade do Codex. Claude Code não altera. Status conforme ECOSYSTEM_ROADMAP.md.
+- Responsabilidade do Codex. Claude Code não altera. MVP sem dinheiro real; a visão comercial de longo prazo (venda, pacotes, marketplace, comissões, revenda/recompra condicionada) está preservada no PRODUCT_REGISTRY.md. Status conforme ECOSYSTEM_ROADMAP.md.
 
 ---
 
@@ -339,6 +369,10 @@ Arquivos: `supabase/funcoes/assinatura.ts` e `supabase/funcoes/asaas-webhook.ts`
 - Split para o influenciador só acontece quando ele está ativo, com carteira e com percentual.
 - A cortesia não é rebaixada por atraso.
 - Teste ponta a ponta no sandbox: pago → plano Reino.
+
+## Feito na v38 (prévia, falta testar no sandbox)
+- Itens 1, 2, 3, 4 e 5: tabela `asaas_eventos` (histórico + aviso repetido ignorado), estorno/contestação e cancelamento pelo Asaas voltam ao plano Semente, **7 dias de prazo** no atraso (rotina diária no banco), aba **Pagamentos** no Admin.
+- Item 6 parcial: na troca de plano, o perfil é desligado da assinatura antiga antes de cancelar, para o aviso de cancelamento não rebaixar a conta.
 
 ## Riscos e correções antes de cobrar de verdade
 | # | Ponto | Risco | Correção proposta |

@@ -13,11 +13,18 @@ const mesesEntre = (a: string, b: string) => { const [y1, m1, d1] = a.split('-')
 Deno.serve(async (req) => {
   // Só aceita avisos que trazem o token combinado com o Asaas
   if (req.headers.get('asaas-access-token') !== Deno.env.get('ASAAS_WEBHOOK_TOKEN')) return new Response('negado', { status: 401 });
-  const { event, payment } = await req.json().catch(() => ({}));
-  if (!payment?.subscription) return new Response('ok');
+  const corpo = await req.json().catch(() => ({}));
+  const { event, payment } = corpo;
+  const assinatura: string | undefined = payment?.subscription ?? corpo.subscription?.id;
+  if (!assinatura) return new Response('ok');
   const adm = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('ARCANA_SECRET_KEY') ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const { data: p } = await adm.from('perfis').select('id, plano, plano_pendente, cortesia, assinante_desde, indicado_por').eq('asaas_assinatura', payment.subscription).maybeSingle();
+  const { data: p } = await adm.from('perfis').select('id, plano, plano_pendente, cortesia, assinante_desde, indicado_por').eq('asaas_assinatura', assinatura).maybeSingle();
   if (!p) return new Response('ok');
+
+  // Histórico + proteção contra aviso repetido: o mesmo aviso só é processado uma vez
+  const idAviso = corpo.id ?? `${event}:${payment?.id ?? assinatura}:${payment?.status ?? ''}`;
+  const { error: repetido } = await adm.from('asaas_eventos').insert({ id: idAviso, evento: event, pagamento: payment?.id ?? null, assinatura, dono: p.id, valor: payment?.value ?? null, vencimento: payment?.dueDate ?? null, forma: payment?.billingType ?? null });
+  if (repetido?.code === '23505') return new Response('ok');
   const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
 
   if (event === 'PAYMENT_CREATED') {
@@ -37,10 +44,16 @@ Deno.serve(async (req) => {
     }
     await adm.from('perfis').update({ desconto_atual: desc }).eq('id', p.id);
   } else if (event === 'PAYMENT_CONFIRMED' || event === 'PAYMENT_RECEIVED') {
-    await adm.from('perfis').update({ plano: p.plano_pendente ?? p.plano, assinatura_status: 'ativa', assinante_desde: p.assinante_desde ?? hoje }).eq('id', p.id);
+    await adm.from('perfis').update({ plano: p.plano_pendente ?? p.plano, plano_pendente: null, assinatura_status: 'ativa', atrasado_desde: null, assinante_desde: p.assinante_desde ?? hoje }).eq('id', p.id);
   } else if (event === 'PAYMENT_OVERDUE' && !p.cortesia) {
-    // Pagamento atrasado: volta para o plano Semente até pagar e perde o tempo de casa
-    await adm.from('perfis').update({ plano: 'A', assinatura_status: 'atrasada', assinante_desde: null }).eq('id', p.id);
+    // Pagamento atrasado: a pessoa tem 7 dias. Depois disso, o banco volta a conta para o plano Semente (16-pagamentos.sql)
+    await adm.from('perfis').update({ assinatura_status: 'atrasada', atrasado_desde: payment.dueDate ?? hoje }).eq('id', p.id);
+  } else if (['PAYMENT_REFUNDED', 'PAYMENT_CHARGEBACK_REQUESTED', 'PAYMENT_CHARGEBACK_DISPUTE'].includes(event) && !p.cortesia) {
+    // Estorno ou contestação no cartão: volta para o plano Semente na hora
+    await adm.from('perfis').update({ plano: 'A', assinatura_status: 'estornada', assinante_desde: null, desconto_atual: 0 }).eq('id', p.id);
+  } else if (['SUBSCRIPTION_DELETED', 'SUBSCRIPTION_INACTIVATED'].includes(event) && !p.cortesia) {
+    // Assinatura cancelada direto no Asaas
+    await adm.from('perfis').update({ plano: 'A', asaas_assinatura: null, plano_pendente: null, assinatura_status: 'cancelada', assinante_desde: null, desconto_atual: 0 }).eq('id', p.id);
   }
   return new Response('ok');
 });

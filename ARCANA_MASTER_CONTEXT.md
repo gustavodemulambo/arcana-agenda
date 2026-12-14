@@ -15,8 +15,14 @@ ARCANA é uma marca de **tecnologia, arte, cultura e espiritualidade**. Objetivo
 - Não inventar informações, não prometer resultados espirituais, não fazer diagnósticos.
 - Dados de crença religiosa e saúde podem ser **dados sensíveis (LGPD)**: proteger e isolar.
 - Dados de clientes do Agenda **não** se misturam com dados de colecionadores.
-- Colecionáveis: sem NFT/blockchain/cripto; sem promessa de valorização; operações financeiras fora do MVP.
+- Colecionáveis: MVP sem NFT/blockchain/cripto e sem promessa de valorização. Operações financeiras ficam fora do MVP, mas **continuam no planejamento comercial** (ver abaixo).
 - Produtos futuros aparecem como **planejados, sem datas**; nada simulado como se estivesse à venda.
+
+## Visão comercial (decisão do fundador, 14/12/2026)
+A ARCANA é um ecossistema **empresarial e comercial**. Todos os produtos podem ter modelos próprios de receita; a receita não fica restrita à Agenda. Gratuidade em fases de desenvolvimento ou teste **não** é obrigação permanente, e nenhum produto é "permanentemente gratuito" sem autorização expressa do fundador. Possibilidades comerciais não são excluídas dos documentos só por estarem fora do MVP. Esta visão **não autoriza** ativar operações financeiras ainda não validadas.
+
+Toda funcionalidade é classificada em uma destas categorias (ver PRODUCT_REGISTRY.md):
+- **Gratuita** · **Paga** · **No MVP** · **Comercial futura** · **Condicionada à validação jurídica/regulatória**
 - Não comprar domínios, contratar serviços ou publicar sem autorização do fundador.
 - Claude Code **não mexe** no projeto de colecionáveis sem autorização explícita.
 - Nunca registrar senhas, tokens, chaves ou dados pessoais de clientes em documentos.

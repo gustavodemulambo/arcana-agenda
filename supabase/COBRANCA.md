@@ -25,7 +25,7 @@ No Supabase: **Edge Functions → Deploy a new function → Via Editor**.
 No sandbox do Asaas: **Integrações → Webhooks → Adicionar**.
 - URL: `https://grktdxismlxcegvwqkdk.supabase.co/functions/v1/asaas-webhook`
 - Token de autenticação: a mesma senha do `ASAAS_WEBHOOK_TOKEN`
-- Eventos: marque os de **Cobranças** (pelo menos pagamento confirmado, recebido e vencido)
+- Eventos: marque os de **Cobranças** (criada, confirmada, recebida, vencida, estornada e contestação/chargeback) e os de **Assinaturas** (removida e inativada)
 - Ative e salve.
 
 ## 5. Testar

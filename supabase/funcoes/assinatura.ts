@@ -28,6 +28,7 @@ Deno.serve(async (req) => {
     if (p.cortesia) return resp({ erro: 'Sua conta é cortesia: não precisa pagar.' }, 400);
 
     if (acao === 'cancelar') {
+      await adm.from('perfis').update({ asaas_assinatura: null }).eq('id', user.id);
       if (p.asaas_assinatura) await asaas('/subscriptions/' + p.asaas_assinatura, 'DELETE');
       await adm.from('perfis').update({ asaas_assinatura: null, assinatura_status: 'cancelada', plano: 'A', plano_pendente: null, assinante_desde: null, desconto_atual: 0 }).eq('id', user.id);
       return resp({ ok: true });
@@ -42,7 +43,8 @@ Deno.serve(async (req) => {
       cliente = (await asaas('/customers', 'POST', { name: nome || p.nome || user.email, cpfCnpj: doc, email: user.email, externalReference: user.id, notificationDisabled: false })).id;
       await adm.from('perfis').update({ asaas_cliente: cliente }).eq('id', user.id);
     }
-    // Troca de plano: cancela a assinatura antiga e cria outra
+    // Troca de plano: desliga a assinatura antiga do perfil ANTES de cancelar (para o aviso de cancelamento não rebaixar a conta) e cria outra
+    if (p.asaas_assinatura) await adm.from('perfis').update({ asaas_assinatura: null }).eq('id', user.id);
     if (p.asaas_assinatura) await asaas('/subscriptions/' + p.asaas_assinatura, 'DELETE').catch(() => {});
     // Divisão automática para o influenciador que indicou
     let split;

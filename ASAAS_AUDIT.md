@@ -10,6 +10,10 @@ Arquivos: `supabase/funcoes/assinatura.ts` e `supabase/funcoes/asaas-webhook.ts`
 - A cortesia não é rebaixada por atraso.
 - Teste ponta a ponta no sandbox: pago → plano Reino.
 
+## Feito na v38 (prévia, falta testar no sandbox)
+- Itens 1, 2, 3, 4 e 5: tabela `asaas_eventos` (histórico + aviso repetido ignorado), estorno/contestação e cancelamento pelo Asaas voltam ao plano Semente, **7 dias de prazo** no atraso (rotina diária no banco), aba **Pagamentos** no Admin.
+- Item 6 parcial: na troca de plano, o perfil é desligado da assinatura antiga antes de cancelar, para o aviso de cancelamento não rebaixar a conta.
+
 ## Riscos e correções antes de cobrar de verdade
 | # | Ponto | Risco | Correção proposta |
 |---|---|---|---|

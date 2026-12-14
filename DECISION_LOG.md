@@ -10,6 +10,8 @@ Formato: data · decisão · quem decidiu.
 - 14/12/2026 · Asaas como provedor. Validar a auditoria antes de pagamentos reais. Não presumir CNPJ · Fundador/ChatGPT
 - 14/12/2026 · Não criar infraestrutura financeira própria; usar provedores autorizados · Fundador/ChatGPT
 - 14/12/2026 · Sem servidor MCP próprio por agora. A documentação compartilhada é a fonte central · Fundador/ChatGPT
+- 14/12/2026 · **Visão comercial:** ARCANA é ecossistema empresarial e comercial; todos os produtos podem ter receita própria (Collectibles: venda, pacotes, edições, marketplace, comissões, revenda/recompra condicionada; Games: jogos, expansões, itens, passes). Gratuidade em teste não é permanente; nada é gratuito para sempre sem autorização. Classificar funções em grátis/pago/MVP/futuro/condicionado à validação. Não autoriza ativar operações financeiras não validadas · Fundador
+- 14/12/2026 · Atraso no pagamento da Agenda: 7 dias de prazo antes de voltar ao plano Semente · Fundador
 - 14/12/2026 · Collectibles segue o roadmap próprio de 27 fases (Codex). Claude não altera · Fundador
 - 14/12/2026 · Dados da Agenda isolados dos outros produtos · Fundador/ChatGPT
 - 14/12/2026 · Lembrete WhatsApp: versão grátis (wa.me) agora, API oficial no futuro · Fundador

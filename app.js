@@ -1,4 +1,4 @@
-const VERSAO = 37;
+const VERSAO = 38;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -866,6 +866,8 @@ async function carregarAdmin() {
   if (error) return box.innerHTML = `<div class="aviso">${error.message.includes('negado') ? 'Sua conta ainda não é administradora. Rode o arquivo 06-administrador.sql no Supabase.' : esc(error.message)}</div>`;
   admin.usuarios = data;
   const [i, pg] = await Promise.all([db.from('indicadores').select('*').order('nome'), db.from('comissoes_pagas').select('*')]);
+  const ev = await db.from('asaas_eventos').select('*').order('criado_em', { ascending: false }).limit(300);
+  admin.semPag = !!ev.error; admin.eventos = ev.data || [];
   admin.semIndicacao = !!i.error; admin.ind = i.data || []; admin.pagos = pg.data || [];
   const cont = { A: 0, B: 0, C: 0 }; let cort = 0; data.forEach((u) => { cont[u.plano]++; if (u.cortesia) cort++; });
   document.getElementById('admin-res').innerHTML = `<div class="stat dest"><span class="num">${data.length}</span>usuários</div>` + Object.entries(PLANOS).map(([k, p]) => `<div class="stat"><span class="num">${cont[k]}</span>${p.nome}</div>`).join('') + `<div class="stat"><span class="num">${cort}</span>cortesia</div>`;
@@ -873,8 +875,8 @@ async function carregarAdmin() {
 }
 function desenharAdmin() {
   const box = document.getElementById('admin');
-  const abas = `<div class="tabs" style="margin:24px 0 8px"><button class="chip ${admin.aba === 'usuarios' ? 'on' : ''}" onclick="admin.aba='usuarios';desenharAdmin()">Usuários</button><button class="chip ${admin.aba === 'ind' ? 'on' : ''}" onclick="admin.aba='ind';desenharAdmin()">Indicações e comissões</button></div>`;
-  box.innerHTML = abas + (admin.aba === 'usuarios' ? adminUsuarios() : adminIndicacoes());
+  const abas = `<div class="tabs" style="margin:24px 0 8px"><button class="chip ${admin.aba === 'usuarios' ? 'on' : ''}" onclick="admin.aba='usuarios';desenharAdmin()">Usuários</button><button class="chip ${admin.aba === 'ind' ? 'on' : ''}" onclick="admin.aba='ind';desenharAdmin()">Indicações e comissões</button><button class="chip ${admin.aba === 'pag' ? 'on' : ''}" onclick="admin.aba='pag';desenharAdmin()">Pagamentos</button></div>`;
+  box.innerHTML = abas + (admin.aba === 'usuarios' ? adminUsuarios() : admin.aba === 'ind' ? adminIndicacoes() : adminPagamentos());
 }
 const nomeInd = (id) => admin.ind.find((x) => x.id === id);
 function adminUsuarios() {
@@ -909,6 +911,23 @@ function adminIndicacoes() {
     : '<p class="nota">Nenhum influenciador ainda. Adicione o primeiro acima, copie o link e mande para ele.</p>'}
     <p class="nota">Como funciona: a pessoa cria a conta pelo link do influenciador (ou digita o código). Todo mês a comissão é a porcentagem do valor do plano de cada indicado que paga. Contas de cortesia não contam. O pagamento é feito por você no Pix; depois clique em "Marcar como pago".</p>`;
 }
+// Histórico dos avisos do Asaas, para conferir o que entrou no mês
+const NOME_EVENTO = { PAYMENT_CREATED: ['', 'Cobrança criada'], PAYMENT_CONFIRMED: ['ok', 'Pago (cartão)'], PAYMENT_RECEIVED: ['ok', 'Pago'], PAYMENT_OVERDUE: ['warn', 'Atrasado'], PAYMENT_REFUNDED: ['warn', 'Estornado'], PAYMENT_CHARGEBACK_REQUESTED: ['warn', 'Contestação no cartão'], PAYMENT_CHARGEBACK_DISPUTE: ['warn', 'Contestação em disputa'], SUBSCRIPTION_DELETED: ['warn', 'Assinatura cancelada'], SUBSCRIPTION_INACTIVATED: ['warn', 'Assinatura desativada'] };
+function adminPagamentos() {
+  if (admin.semPag) return '<div class="aviso">Falta rodar o arquivo 16-pagamentos.sql no Supabase.</div>';
+  const doMes = admin.eventos.filter((e) => e.criado_em && new Date(new Date(e.criado_em).getTime() - 3 * 36e5).toISOString().slice(0, 7) === admin.mes);
+  const soma = (f) => doMes.filter((e) => f.includes(e.evento)).reduce((t, e) => t + Number(e.valor || 0), 0);
+  const email = (id) => admin.usuarios.find((u) => u.id === id)?.email || 'conta apagada';
+  const [y, m] = admin.mes.split('-');
+  return `<div class="topo" style="margin-top:16px"><div><small>Pagamentos de</small><h2 style="margin:0">${MESES[m - 1][0].toUpperCase() + MESES[m - 1].slice(1)} ${y}</h2></div>
+    <div class="tabs"><button class="chip" onclick="mesAdmin(-1)" aria-label="Mês anterior">‹</button><button class="chip" onclick="mesAdmin(1)" aria-label="Próximo mês">›</button></div></div>
+    <div class="stats"><div class="stat dest"><span class="num">${brl(soma(['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED']))}</span>recebido (antes das taxas do Asaas)</div><div class="stat"><span class="num">${brl(soma(['PAYMENT_REFUNDED', 'PAYMENT_CHARGEBACK_REQUESTED']))}</span>estornado</div><div class="stat"><span class="num">${doMes.filter((e) => e.evento === 'PAYMENT_OVERDUE').length}</span>atrasos</div></div>
+    ${doMes.length ? doMes.map((e) => { const [c, n] = NOME_EVENTO[e.evento] || ['', e.evento];
+      return linha(`<strong>${esc(email(e.dono))}</strong><span class="d">${new Date(e.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${e.vencimento ? ' · vence ' + new Date(e.vencimento + 'T12:00:00Z').toLocaleDateString('pt-BR') : ''}${e.forma ? ' · ' + esc(e.forma) : ''}</span>`,
+        `<span class="st ${c}">${n}${e.valor != null ? ' · ' + brl(Number(e.valor)) : ''}</span>`); }).join('')
+    : '<p class="nota">Nenhum aviso do Asaas neste mês.</p>'}
+    <p class="nota">Cada aviso do Asaas fica guardado aqui uma vez só. Compare o total recebido com o extrato do Asaas para conferir.</p>`;
+}
 const linkIndicacao = (codigo) => `${urlSite()}#/criar/${codigo}`;
 function copiarTexto(t) { navigator.clipboard?.writeText(t).then(() => aviso('Link copiado ✓'), () => aviso(t)); }
 function mesAdmin(n) { const x = new Date(admin.mes + '-01T12:00:00Z'); x.setUTCMonth(x.getUTCMonth() + n); admin.mes = x.toISOString().slice(0, 7); desenharAdmin(); }
@@ -929,7 +948,7 @@ async function mudarCortesia(id, v) { const { error } = await db.rpc('admin_cort
 async function mudarPlano(id, p) { const { error } = await db.rpc('admin_mudar_plano', { p_id: id, p_plano: p }); if (error) return aviso(error.message); aviso(`Plano alterado para ${PLANOS[p].nome} ✓`); cachePerfil = null; carregarAdmin(); }
 // ---------- Cobrança automática (Asaas) ----------
 function statusAssinatura() { const p = cachePerfil; if (!p || !('asaas_assinatura' in p) || p.cortesia) return '';
-  const st = { aguardando: ['warn', 'Aguardando o primeiro pagamento'], ativa: ['ok', 'Assinatura ativa: cobrança todo mês'], atrasada: ['warn', 'Pagamento atrasado: o plano voltou para Semente até pagar'], cancelada: ['warn', 'Assinatura cancelada'] }[p.assinatura_status];
+  const st = { aguardando: ['warn', 'Aguardando o primeiro pagamento'], ativa: ['ok', 'Assinatura ativa: cobrança todo mês'], atrasada: ['warn', p.atrasado_desde ? `Pagamento atrasado: pague até ${new Date(new Date(p.atrasado_desde + 'T12:00:00Z').getTime() + 7 * 864e5).toLocaleDateString('pt-BR')} para não voltar ao plano Semente` : 'Pagamento atrasado: pague em até 7 dias para manter o plano'], estornada: ['warn', 'Pagamento estornado: o plano voltou para Semente'], cancelada: ['warn', 'Assinatura cancelada'] }[p.assinatura_status];
   return `<div class="painel" style="margin-top:24px">${st ? `<span class="st ${st[0]}">${st[1]}</span>` : '<span class="d">Escolha um plano acima. Você paga por Pix, boleto ou cartão, e a cobrança se repete todo mês.</span>'}
     ${p.asaas_assinatura ? `<p style="margin-top:12px"><button class="mini" style="color:var(--muted);border-color:var(--line)" onclick="cancelarAssinatura()">Cancelar assinatura</button></p>` : ''}</div>`; }
 async function assinar(plano) { const p = cachePerfil; let cpf = '';
