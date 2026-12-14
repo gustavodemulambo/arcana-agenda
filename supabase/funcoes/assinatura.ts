@@ -3,7 +3,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 // Preços conferidos AQUI no servidor (iguais aos PLANOS do app.js). Mude nos dois lugares.
-const PRECOS: Record<string, number> = { A: 29.9, B: 59.9, C: 119.9 };
+const PRECOS: Record<string, number> = { A: 5, /* TESTE: voltar para 29.9 */  B: 59.9, C: 119.9 };
 const NOMES: Record<string, string> = { A: 'Semente', B: 'Caminho', C: 'Reino' };
 const URL_ASAAS = Deno.env.get('ASAAS_URL') ?? 'https://api-sandbox.asaas.com/v3';
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
