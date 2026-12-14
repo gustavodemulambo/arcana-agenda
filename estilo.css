@@ -362,3 +362,4 @@ body.claro .pd-carta{background:radial-gradient(circle at 50% 30%,#D9B45B33,tran
 .pd-carta p{font-size:13.5px;color:var(--muted);margin:0}
 @keyframes pd-brilho{0%,100%{box-shadow:inset 0 0 0 5px #D9B45B22,0 10px 30px #0006}50%{box-shadow:inset 0 0 0 5px #D9B45B55,0 0 34px #D9B45B44}}
 @media(prefers-reduced-motion:reduce){.pd-arcano{animation:none}}
+.painel-dir .pd-bloco{flex-shrink:0}
