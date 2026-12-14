@@ -1,4 +1,4 @@
-const VERSAO = 19;
+const VERSAO = 20;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -11,7 +11,7 @@ function luaHoje() {
 // Planos (valores de teste: mude aqui quando quiser)
 const PLANOS = {
   A: { nome: 'Semente', preco: 29.90, limite: 50, recursos: ['Até 50 contatos', 'Agenda e serviços', 'Mensagens em um clique'], financeiro: false, link: false },
-  B: { nome: 'Caminho', preco: 59.90, limite: 300, recursos: ['Até 300 contatos', 'Tudo do Semente', 'Financeiro', 'Link de agendamento'], financeiro: true, link: true },
+  B: { nome: 'Caminho', preco: 59.90, limite: 300, recursos: ['Até 300 contatos', 'Tudo do Semente', 'Financeiro com despesas e lucro', 'Link de agendamento'], financeiro: true, link: true },
   C: { nome: 'Reino', preco: 119.90, limite: null, recursos: ['Contatos ilimitados', 'Todos os recursos'], financeiro: true, link: true },
 };
 // Arcana Agenda - etapa 2: visual e navegação (dados de exemplo, sem banco ainda)
@@ -736,14 +736,32 @@ async function carregarFinanceiro() {
   const ini = finMes + '-01', fim = addDias(new Date(Date.UTC(+y, +m, 0, 12)).toISOString().slice(0, 10), 1);
   const { data, error } = await db.from('atendimentos').select(SEL_AT).gte('inicio', ts(ini, '00:00')).lt('inicio', ts(fim, '00:00')).neq('status', 'cancelado').order('inicio', { ascending: false });
   if (error) return box.innerHTML = `<p class="nota">${esc(error.message)}</p>`;
+  const dsp = await db.from('despesas').select('*').gte('data', ini).lt('data', fim).order('data', { ascending: false });
+  const despesas = dsp.error ? [] : dsp.data, totDesp = despesas.reduce((t, d) => t + Number(d.valor), 0);
   const rec = data.filter((a) => a.pago).reduce((t, a) => t + Number(a.valor || 0), 0), pend = data.filter((a) => !a.pago).reduce((t, a) => t + Number(a.valor || 0), 0);
   const porForma = {}; data.filter((a) => a.pago).forEach((a) => porForma[a.forma_pagamento || 'Outro'] = (porForma[a.forma_pagamento || 'Outro'] || 0) + Number(a.valor || 0));
-  box.innerHTML = `<div class="stats"><div class="stat dest"><span class="num">${brl(rec)}</span>recebido no mês</div><div class="stat"><span class="num">${brl(pend)}</span>pendente</div><div class="stat"><span class="num">${data.length}</span>atendimento${data.length === 1 ? '' : 's'}</div></div>
-    ${Object.keys(porForma).length ? `<p class="nota" style="margin:-24px 0 32px">Recebido por forma: ${Object.entries(porForma).map(([k, v]) => `${esc(k)} ${brl(v)}`).join(' · ')}</p>` : ''}
+  const lucro = rec - totDesp;
+  box.innerHTML = `<div class="stats"><div class="stat dest"><span class="num">${brl(lucro)}</span>lucro do mês (recebido − despesas)</div><div class="stat"><span class="num">${brl(rec)}</span>recebido · ${data.length} atendimento${data.length === 1 ? '' : 's'}</div><div class="stat"><span class="num">${brl(totDesp)}</span>despesas</div></div>
+    <p class="nota" style="margin:-24px 0 32px">Ainda a receber: ${brl(pend)}${Object.keys(porForma).length ? ' · Recebido por forma: ' + Object.entries(porForma).map(([k, v]) => `${esc(k)} ${brl(v)}`).join(' · ') : ''}</p>
+    <section><h2>Despesas do mês <span>${brl(totDesp)}</span></h2>
+    ${dsp.error ? '<div class="aviso">Falta rodar o arquivo 08-despesas.sql no Supabase.</div>' : `<form class="painel desp-form" onsubmit="return salvarDespesa(event)">
+      <div><label>O que foi</label><input name="descricao" required maxlength="120" placeholder="Ex.: velas de 7 dias"></div>
+      <div><label>Tipo</label><select name="categoria">${CATS_DESP.map((c) => `<option>${c}</option>`).join('')}</select></div>
+      <div><label>Valor (R$)</label><input name="valor" required inputmode="decimal" placeholder="45,00"></div>
+      <div><label>Dia</label><input name="dia" value="${finMes === hojeSP().slice(0, 7) ? dataBR(hojeSP()) : dataBR(ini)}" inputmode="numeric" maxlength="10"></div>
+      <button class="btn gold">${ic('plus')}Anotar</button><p id="msg" class="nota" role="alert" style="grid-column:1/-1;margin:0"></p></form>
+      ${despesas.length ? despesas.map((d) => `<div class="row" style="grid-template-columns:1fr auto auto"><div><strong>${esc(d.descricao)}</strong><span class="d">${dataBR(d.data).slice(0, 5)} · ${esc(d.categoria)}</span></div><span>${brl(d.valor)}</span><button class="mini" style="color:var(--muted);border-color:var(--line)" onclick="apagarDespesa('${d.id}')" aria-label="Apagar despesa">Apagar</button></div>`).join('') : '<p class="nota">Nenhuma despesa anotada neste mês.</p>'}
+      ${despesas.length ? `<p class="nota">Por tipo: ${Object.entries(despesas.reduce((o, d) => (o[d.categoria] = (o[d.categoria] || 0) + Number(d.valor), o), {})).map(([k, v]) => `${esc(k)} ${brl(v)}`).join(' · ')}</p>` : ''}`}</section>
     <section><h2>Lançamentos <span>${data.length}</span></h2>${data.length ? data.map((a) => `<div class="row" style="grid-template-columns:1fr auto auto"><div><strong>${esc(a.clientes?.nome)}</strong><span class="d">${dataBR(diaSP(a.inicio)).slice(0, 5)} · ${esc(a.servicos?.nome || '')} · ${brl(a.valor)}${a.forma_pagamento ? ' · ' + esc(a.forma_pagamento) : ''}</span></div>
       <span class="st ${a.pago ? 'ok' : 'warn'}">${a.pago ? 'Pago' : 'Pendente'}</span><button class="mini" onclick="alternarPago('${a.id}',${!a.pago})">${a.pago ? 'Marcar pendente' : ic('check') + 'Marcar pago'}</button></div>`).join('')
       : `<div class="vazio">${lua}<p>Nenhum atendimento neste mês.</p></div>`}</section>`;
 }
+const CATS_DESP = ['Materiais', 'Velas', 'Ervas e banhos', 'Aluguel do espaço', 'Transporte', 'Internet e celular', 'Divulgação', 'Outros'];
+async function salvarDespesa(e) { e.preventDefault(); const d = dados(e); if (!normDia(d)) return false;
+  const valor = Number(String(d.valor).replace(/[^\d,.]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.')); if (!d.valor || isNaN(valor)) return msg('Valor inválido. Ex.: 45,00'), false;
+  const { error } = await db.from('despesas').insert({ descricao: d.descricao.trim(), categoria: d.categoria, valor, data: d.dia }); if (error) return msg(error.message), false;
+  aviso('Despesa anotada ✓'); carregarFinanceiro(); return false; }
+async function apagarDespesa(id) { if (!(await confirmar('Apagar esta despesa?'))) return; const { error } = await db.from('despesas').delete().eq('id', id); if (error) return aviso(error.message); carregarFinanceiro(); }
 async function alternarPago(id, pago) { const { error } = await db.from('atendimentos').update({ pago }).eq('id', id); if (error) return aviso(error.message); carregarFinanceiro(); }
 
 telas.plano = () => { const atual = cachePerfil?.plano || 'A';

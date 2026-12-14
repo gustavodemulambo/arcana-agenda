@@ -305,3 +305,4 @@ body.claro .mini{border-color:#5B3BC4aa}
 body.claro .st.warn{background:#F0B26733}body.claro .st.ok{background:#7FD1A833}
 body.claro .main::before,body.claro main::before{background:radial-gradient(closest-side,#C49A3E22,transparent)}
 @media (prefers-reduced-motion:reduce){.cometa,.aurora{display:none}}
+.desp-form{display:grid;grid-template-columns:2fr 1.3fr 1fr 1fr auto;gap:12px;align-items:end;margin-bottom:12px}.desp-form input,.desp-form select{margin:0}@media(max-width:860px){.desp-form{grid-template-columns:1fr 1fr}.desp-form>div:first-child{grid-column:1/-1}}
