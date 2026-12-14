@@ -373,3 +373,8 @@ body.claro .stat:not(.dest),body.claro .painel,body.claro .pd-bloco:not(.pd-cart
 body.claro .pd-carta{background:radial-gradient(circle at 50% 30%,#D9B45B33,transparent 60%),linear-gradient(170deg,#fffaf0cc,#f1e8d6cc)!important}
 @media(max-width:860px){.shell{backdrop-filter:none;-webkit-backdrop-filter:none}}
 .ceu{z-index:-2}
+
+/* Vídeo do céu (modo escuro) */
+#ceu-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;opacity:.85;filter:saturate(1.05)}
+body:not(.claro) #cosmos{display:none}body.claro #ceu-video{display:none}
+body:not(.claro) .ceu{display:none}
