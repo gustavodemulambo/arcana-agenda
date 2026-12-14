@@ -18,9 +18,9 @@ Legenda: ✅ funcionando e aprovado pelo fundador · 🧪 só no sandbox/prévia
 | Ficha espiritual | ✅ prévia | ficha.js |
 | Lembrete WhatsApp grátis (wa.me) | ✅ prévia | tela Hoje |
 | Metas com desconto | 🧪 prévia + sandbox | 13-metas.sql |
-| Assinatura Asaas + split influenciador | 🧪 sandbox | funções assinatura / asaas-webhook |
+| Assinatura Asaas | ✅ produção (testada com Pix real) | funções assinatura / asaas-webhook |
 | Página pública e site-mãe | ✅ prévia | landing.js, marca.html |
-| Asaas em produção | ⏳ | |
+| Split influenciador em produção | ⏳ falta carteira real de cada influenciador | |
 | Termos revisados juridicamente | ⏳ rascunho | |
 | WhatsApp API oficial | ⏳ futuro | |
 | Cobrança dos atendimentos (gateway) | ⏳ futuro | provedor autorizado |

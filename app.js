@@ -1,4 +1,4 @@
-const VERSAO = 41;
+const VERSAO = 42;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -921,7 +921,7 @@ function adminIndicacoes() {
     <p class="nota">Como funciona: a pessoa cria a conta pelo link do influenciador (ou digita o código). Todo mês a comissão é a porcentagem do valor do plano de cada indicado que paga. Contas de cortesia não contam. O pagamento é feito por você no Pix; depois clique em "Marcar como pago".</p>`;
 }
 // Histórico dos avisos do Asaas, para conferir o que entrou no mês
-const NOME_EVENTO = { PAYMENT_CREATED: ['', 'Cobrança criada'], PAYMENT_CONFIRMED: ['ok', 'Pago (cartão)'], PAYMENT_RECEIVED: ['ok', 'Pago'], PAYMENT_OVERDUE: ['warn', 'Atrasado'], PAYMENT_REFUNDED: ['warn', 'Estornado'], PAYMENT_CHARGEBACK_REQUESTED: ['warn', 'Contestação no cartão'], PAYMENT_CHARGEBACK_DISPUTE: ['warn', 'Contestação em disputa'], SUBSCRIPTION_DELETED: ['warn', 'Assinatura cancelada'], SUBSCRIPTION_INACTIVATED: ['warn', 'Assinatura desativada'] };
+const NOME_EVENTO = { PAYMENT_CREATED: ['', 'Cobrança criada'], PAYMENT_CONFIRMED: ['ok', 'Pago (cartão)'], PAYMENT_RECEIVED: ['ok', 'Pago'], PAYMENT_OVERDUE: ['warn', 'Atrasado'], PAYMENT_REFUNDED: ['warn', 'Estornado'], PAYMENT_PARTIALLY_REFUNDED: ['warn', 'Estorno parcial (plano mantido)'], PAYMENT_CHARGEBACK_REQUESTED: ['warn', 'Contestação no cartão'], PAYMENT_CHARGEBACK_DISPUTE: ['warn', 'Contestação em disputa'], SUBSCRIPTION_DELETED: ['warn', 'Assinatura cancelada'], SUBSCRIPTION_INACTIVATED: ['warn', 'Assinatura desativada'] };
 function adminPagamentos() {
   if (admin.semPag) return '<div class="aviso">Falta rodar o arquivo 16-pagamentos.sql no Supabase.</div>';
   const doMes = admin.eventos.filter((e) => e.criado_em && new Date(new Date(e.criado_em).getTime() - 3 * 36e5).toISOString().slice(0, 7) === admin.mes);

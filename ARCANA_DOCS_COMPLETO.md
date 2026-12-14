@@ -243,15 +243,15 @@ Sobre · Ecossistema · Produtos · Novidades · Contato · versão EN. Futuro: 
 
 ## ARCANA Agenda
 - **Oficial:** v15 em `arcana-agenda.pages.dev` (branch `main`, publica sozinho).
-- **Prévia:** v38 na branch `visual` (`visual.arcana-agenda.pages.dev`). Aguardando ok do fundador para publicar.
+- **Prévia:** v42 na branch `visual` (`visual.arcana-agenda.pages.dev`). Aguardando ok do fundador para publicar.
 - SQL do Supabase: `supabase/01` a `16` (o fundador roda manualmente no SQL Editor).
-- Edge Functions: `assinatura` e `asaas-webhook` (Asaas em **sandbox**). Segredos ficam só nos Secrets do Supabase.
+- Edge Functions: `assinatura` e `asaas-webhook` **Asaas em produção ativo** desde 14/12/2026 (teste real com Pix de R$ 10: pagamento, webhook, histórico e cancelamento ok; estorno parcial por falta de saldo). Segredos ficam só nos Secrets do Supabase.
 
 ### Pendências e riscos
 - Termos e Privacidade são rascunho: precisam de revisão jurídica, CNPJ e contato.
 - Ficha espiritual e anotações podem conter dados sensíveis (LGPD): manter RLS, avaliar consentimento explícito.
 - Asaas em produção: conta real e decisão do tipo de conta.
-- Asaas (v38): histórico de pagamentos com proteção contra aviso repetido, estorno/contestação e cancelamento direto no Asaas tratados, 7 dias de prazo no atraso (16-pagamentos.sql). Falta testar no sandbox.
+- Asaas (v38): histórico de pagamentos com proteção contra aviso repetido, estorno/contestação e cancelamento direto no Asaas tratados, 7 dias de prazo no atraso (16-pagamentos.sql). Testado em produção.
 - Não presumir que é preciso CNPJ: confirmar com o Asaas.
 - Preços dos planos estão duplicados em `app.js` e nas Edge Functions (mudar nos dois).
 - Visual: v37 adotou Cormorant + IBM Plex Sans e telas de trabalho sóbrias.
@@ -317,9 +317,9 @@ Legenda: ✅ funcionando e aprovado pelo fundador · 🧪 só no sandbox/prévia
 | Ficha espiritual | ✅ prévia | ficha.js |
 | Lembrete WhatsApp grátis (wa.me) | ✅ prévia | tela Hoje |
 | Metas com desconto | 🧪 prévia + sandbox | 13-metas.sql |
-| Assinatura Asaas + split influenciador | 🧪 sandbox | funções assinatura / asaas-webhook |
+| Assinatura Asaas | ✅ produção (testada com Pix real) | funções assinatura / asaas-webhook |
 | Página pública e site-mãe | ✅ prévia | landing.js, marca.html |
-| Asaas em produção | ⏳ | |
+| Split influenciador em produção | ⏳ falta carteira real de cada influenciador | |
 | Termos revisados juridicamente | ⏳ rascunho | |
 | WhatsApp API oficial | ⏳ futuro | |
 | Cobrança dos atendimentos (gateway) | ⏳ futuro | provedor autorizado |
