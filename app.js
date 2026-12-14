@@ -1,4 +1,4 @@
-const VERSAO = 18;
+const VERSAO = 19;
 // Fase da lua de hoje (cálculo aproximado, sem internet)
 function luaHoje() {
   const ciclo = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14) / 864e5, f = (((Date.now() / 864e5 - ref) % ciclo) + ciclo) % ciclo / ciclo;
@@ -497,6 +497,7 @@ const MODELOS = {
   lembrete: { nome: 'Lembrete do dia', padrao: 'Olá, {nome}! Passando para lembrar do seu atendimento de {serviço} hoje às {hora}. Valor: {valor} ({pagamento}). Chave Pix: {pix}. Até logo!' },
   remarcacao: { nome: 'Remarcação', padrao: 'Olá, {nome}! Tive um imprevisto e não poderei atender no dia {data} às {hora} ({serviço}). Podemos remarcar? Me diga o melhor dia para você.' },
 };
+const VAR_DESC = { nome: 'Primeiro nome do cliente', 'serviço': 'Nome do serviço', data: 'Data (dia/mês/ano)', hora: 'Horário', valor: 'Valor em reais', pagamento: 'Forma de pagamento', pix: 'Sua chave Pix', link_regras: 'Link para aceitar as regras' };
 const VARS = ['nome', 'serviço', 'data', 'hora', 'valor', 'pagamento', 'pix', 'link_regras'];
 let cacheModelos = null, cachePerfil = null;
 async function perfil() { if (!cachePerfil) cachePerfil = (await db.from('perfis').select('*').single()).data || {}; return cachePerfil; }
@@ -535,10 +536,11 @@ async function enviarMsg(tipo, id) {
 let tipoMsg = 'confirmacao';
 telas.mensagens = () => casca('mensagens', topo('Textos prontos para o WhatsApp', 'Mensagens') + `
   <div class="tabs" style="margin:32px 0 16px">${Object.entries(MODELOS).map(([k, v]) => `<button class="chip ${k === tipoMsg ? 'on' : ''}" onclick="tipoMsg='${k}';abrir()">${v.nome}</button>`).join('')}</div>
+  <div class="aviso" style="margin-bottom:20px"><b>Como funciona:</b> escreva a mensagem do seu jeito. Onde quiser que entre um dado do atendimento, toque no botão dele abaixo do texto. Ele aparece entre chaves, como <b>{nome}</b>, e na hora de enviar o sistema troca sozinho pelo dado real: <b>{nome}</b> vira "Maria", <b>{hora}</b> vira "15:00". Não apague as chaves. Veja como fica em "Como o cliente recebe", logo abaixo.</div>
   <div class="painel"><label>Texto da mensagem</label><textarea id="modelo" rows="6" oninput="previa()"></textarea>
-  <p class="nota" style="margin:0 0 8px">Toque para inserir no texto:</p><div class="chips">${VARS.map((v) => `<button class="chip mini-chip" onclick="inserirVar('{${v}}')">{${v}}</button>`).join('')}</div>
+  <p class="nota" style="margin:0 0 8px">Toque para colocar no texto, onde está o cursor:</p><div class="chips">${VARS.map((v) => `<button class="chip mini-chip" onclick="inserirVar('{${v}}')" title="Vira: ${VAR_DESC[v]}">${VAR_DESC[v].split(' (')[0]} <span class="var">{${v}}</span></button>`).join('')}</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn gold" onclick="salvarModelo()">Salvar modelo</button><button class="btn ghost" onclick="document.getElementById('modelo').value=MODELOS[tipoMsg].padrao;previa()">Voltar ao texto padrão</button></div></div>
-  <section style="margin-top:32px"><h2>Como fica <span>exemplo</span></h2><div class="painel" id="previa" style="white-space:pre-line"></div></section>`);
+  <section style="margin-top:32px"><h2>Como o cliente recebe <span>exemplo com dados de teste</span></h2><div class="painel" id="previa" style="white-space:pre-line"></div></section>`);
 async function carregarMensagens() { document.getElementById('modelo').value = (await modelos())[tipoMsg]; previa(); }
 async function previa() { const ex = { id: 'exemplo', inicio: new Date(ts(addDias(hojeSP(), 1), '15:00')).toISOString(), valor: 120, forma_pagamento: 'Pix', clientes: { nome: 'Maria Silva' }, servicos: { nome: 'Leitura de tarô' } };
   document.getElementById('previa').textContent = await montarMsg(tipoMsg, ex, document.getElementById('modelo').value); }
